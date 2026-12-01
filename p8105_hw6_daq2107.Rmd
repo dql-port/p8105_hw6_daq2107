@@ -1,0 +1,21 @@
+---
+title: "p8105_hw6_daq2107"
+author: "Diego A. Quintana Licona"
+date: "2026-12-01"
+output: github_document
+---
+
+## Loading necessary libraries for this assignment:
+
+```{r libraries}
+
+library(tidyverse) # For piping and ggplot
+
+```
+
+
+
+
+
+
+
