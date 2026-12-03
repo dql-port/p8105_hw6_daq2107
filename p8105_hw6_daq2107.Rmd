@@ -237,7 +237,7 @@ head(central_park_bootstraps, 5)
 
 # Now we can analyze the boot strap samples in a similar fashion like we did in our 'Bootstrapping' lecture:
 
-central_bootstrap_results =
+centralp_bootstrap_results =
   central_park_bootstraps %>% 
   mutate(
     #We run our regression for each sample and obtaining results and general summary:
@@ -247,9 +247,102 @@ central_bootstrap_results =
   select(-strap_sample, -models) %>% 
   unnest(results)
 
+# Let's look at the resulting data frame:
+
+head(centralp_bootstrap_results, 5)
+
 ```
 
-Now that we got our general results, we need to work on extracting our R^2 values
+Now that we got our general results, we need to work on extracting our R^2 values and also obtaining the ratio of our coefficients. To do this, we can .....
+
+```{r extracting_r2}
+
+# First let us obtain the values for our r-squared:
+
+r2_values =
+  centralp_bootstrap_results %>% 
+  select(.id, summary) %>% 
+  unnest(summary) %>% # Using the 'summary' variable we generated during the bootstrapping
+  select(r.squared, .id)
+
+# Now let us calculate the values for the coefficient ratio:
+
+coeff_ratio_values =
+  centralp_bootstrap_results %>% 
+  select(.id, results) %>% # Using the 'results' variable we generated above
+  unnest(results) %>% 
+  select(estimate, .id, coeff) %>% 
+  
+  # Now, just like we did in our 'Linear Models' lecture, we can make use of 'pivot_wider()'
+  # to separate each estimate in a different column:
+  
+  pivot_wider(names_from = term, values_from = estimate) %>% 
+  
+  # We can now just simply calculate our estimate ratio by dividing the minimum temperature and the precipitation
+  # terms:
+  
+  mutate(ratio = tmin/prcp)
+
+# Let us know visualize both our r-squared and our ratio values:
+
+head(r2_values, 5)
+
+head(coeff_ratio_values, 5)
+
+# It worked! We can now simply use a left join like we have done in the past to have both in the same data frame:
+
+all_results_p2 =
+  left_join(r2_values, coeff_ratio_values)
+
+# Let's verify:
+
+head(all_results_p2, 5)
+
+# It worked! :)
+
+
+```
+
+For the visualization of our results, we can follow the example covered during the _Bootstrapping_ lecture and make use of _geom_density()_ to check the distribution of the estimates while adding lines corresponding to the 2.5% and 97.5% quantiles (a.k.a, our 95% confidence intervals). We can follow the example in the _Cross Validation_ lecture where we used _pivot_longer()_ as well as the reference in our _Bootstrapping_ lecture where we summarize for the CI:
+
+```{r plotting_estimates}
+
+# First, let us calculate our 95% confidence interval values:
+
+boot_ci =
+  all_results_p2 %>% 
+  pivot_longer(
+    everything(),
+    names_to = "statistic",
+    values_to = "estimate"
+  ) %>% 
+  group_by(statistic) %>% # Grouping by either r-squared or ratio
+  summarize(
+    ci_lower = quantile(estimate, 0.025),
+    ci_upper = quantile(estimate, 0.975))
+
+# We can now work on our density plot for our results:
+
+estimate_plot =
+  all_results_p2 %>% 
+  ggplot(aes(x = r.squared)) +
+  geom_density() +
+  theme_minimal() + 
+  theme(plot.title = element_text(hjust = 0.05)) + # Centering my title
+  labs(title = "R-Squared Estimate Distribution for BoootStrapping Analysis",
+       x = "R-Squared Estimates",
+       y = "Density")
+
+# Visualizing:
+
+estimate_plot
+
+
+```
+
+
+**Plot Description:** From the generated plot, we can observe that___
+
 
 
 
