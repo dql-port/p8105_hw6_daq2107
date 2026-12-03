@@ -373,41 +373,104 @@ boot_ci %>%
 
 ```
 
-Now that we have generated the results for the 
+Now that we have generated the results for the confidence intervals, we can go ahead and generate plots to observe the distribution of our calculated estimates:
 
+```{r r2_and_ratio_plots}
 
-```{r r2_plot}
+# We can now work on the density plot for our results. I also added lines to include the confidence intervals that we just calculated above as vertical lines.
 
-# We can now work on our density plot for our results. We can add 
+# Starting with the results for R-squared:
 
-estimate_plot =
+r2_estimate_plot =
   all_results_p2 %>% 
   ggplot(aes(x = r.squared)) +
   geom_density() +
-  theme_minimal() + 
+  
+  # Adding the confidence interval lines for lower bound:
+  geom_vline(data = boot_ci %>% filter(statistic == "r.squared"),
+             aes(xintercept = ci_lower), color = "red") +
+  
+  # Adding the confidence interval lines for upper bound:
+  geom_vline(data = boot_ci %>% filter(statistic == "r.squared"),
+             aes(xintercept = ci_upper), color = "red") +
+  theme_minimal() + # aesthetically pleasing
   theme(plot.title = element_text(hjust = 0.05)) + # Centering my title
-  labs(title = "R-Squared Estimate Distribution for BoootStrapping Analysis",
+  labs(title = "Bootstrapped R-Squared Estimate Distribution",
        x = "R-Squared Estimates",
        y = "Density")
 
-# Visualizing:
 
-estimate_plot
+# Now plotting the results for coefficient ratio:
 
+coeff_estimate_plot =
+  all_results_p2 %>% 
+  ggplot(aes(x = ratio)) +
+  geom_density() +
+  
+  # Adding the confidence interval lines for lower bound:
+  geom_vline(data = boot_ci %>% filter(statistic == "ratio"),
+             aes(xintercept = ci_lower), color = "red") +
+  
+  # Adding the confidence interval lines for upper bound:
+  geom_vline(data = boot_ci %>% filter(statistic == "ratio"),
+             aes(xintercept = ci_upper), color = "red") +
+  theme_minimal() + # aesthetically pleasing
+  theme(plot.title = element_text(hjust = 0.05)) + # Centering my title
+  labs(title = "Bootstrapped Cofficient Ratio Estimate Distribution",
+       x = "Coefficient Ratio (β̂1/β̂2) Estimates",
+       y = "Density")
+
+# Visualizing both plots:
+
+r2_estimate_plot
+
+coeff_estimate_plot
 
 ```
 
+From this output, we can see that the coefficient ratio distribution has some extreme values, which I think arise if the coefficient on precipitation (our denominator), is very close to zero. Below I provide I modified version of the distribution plot only zooming in to the middle 98%, to remove the 1st and 99th percentiles where the extreme values may lie:
 
+```{r coeff_plot_fixed}
 
+coeff_plot_fixed =
+  all_results_p2 %>% 
+  ggplot(aes(x = ratio)) +
+  geom_density() +
+  
+  # Adding the confidence interval lines for lower bound:
+  geom_vline(data = boot_ci %>% filter(statistic == "ratio"),
+             aes(xintercept = ci_lower), color = "red") +
+  
+  # Adding the confidence interval lines for upper bound:
+  geom_vline(data = boot_ci %>% filter(statistic == "ratio"),
+             aes(xintercept = ci_upper), color = "red") +
+  
+  # New sectiono using the 'coord_cartesion()' function we covered in the 'Plotly' lecture to zoom in:
+  
+  coord_cartesian(xlim = all_results_p2 %>% pull(ratio) %>% quantile(c(0.01,0.99))) +
+  
+  theme_minimal() + # aesthetically pleasing
+  theme(plot.title = element_text(hjust = 0.05),  # Centering my title
+        plot.subtitle = element_text(hjust = 0.05)) + # Centering my subtitle
+  labs(title = "Bootstrapped Cofficient Ratio Estimate Distribution",
+       subtitle = "Zoomed in to Middle 98%",
+       x = "Coefficient Ratio (β̂1/β̂2) Estimates",
+       y = "Density")
 
+# Now let's look at the fixed plot:
 
+coeff_plot_fixed
 
-**Plot Description:** From the generated plot, we can observe that___
+```
+
+**Plots Description:** From the generated plots, we can see some interesting results. The first plot on the distribution of bootstrapped R-squared estimates shows a somewhat bell-shaped curve with a slight skewness to the left. Most of the estimates are found around an R-squared value between 0.91 and 0.92. Moreover, we see with the lines from our 95% confidence intervals that a small portion of both ends of the distribution (i.e., tails) around 0.895 and 0.927 (from visual inspection).
+
+This is not the case for the distribution of bootstrapped coefficient rations, where, after zooming in to the middle 98% of the distribution to disregard (but not delete) the extreme values, we see a pyramidal distribution with a distinct peak around ratio 2200. Moreover, a significant portion of the estimates are found outside the bounds of the 95% confidence interval, which, along with the peculiar form of the distribution, I found particularly interesting.
 
 
 ## Problem 3: Determinants of Children's Birthweigt
 
-For this problem, we are looking at the effects of different determinants on a child's birth weight. The dataset provided by Prof. Goldsmith consists of approximately 4000 children and includes variables related to the baby's anatomy--such as their sex, head circumference, and body length--as well as sociodemographic variables like family income and their parents' race, and other characteristics of the mother, such as height, number of previous births, BMI, etc.
+For this problem, we are looking at the relationship between different determinants on a child's birth weight. The dataset provided by Prof. Goldsmith consists of approximately 4000 children and includes variables related to the baby's anatomy--such as their sex, head circumference, and body length--as well as sociodemographic variables like family income and their parents' race, and other characteristics of the mother, such as height, number of previous births, BMI, etc.
 
 ### Loading and Cleaning Data
 
@@ -416,7 +479,8 @@ As always, let us first and foremost load and clean the data. Per the assignment
 ```{r loading_baby_data}
 
 birthweight_data =
-  read_csv("./HW6_Data/birthweight.csv") %>% 
+  read_csv(file = "./HW6_Data/birthweight.csv",
+           na = c("","NA", ".")) # We use this to make sure R understands these patterns as NA
   janitor::clean_names()  # Cleaning names using the janitor package
   
 # Checking the typing of each of the variables:
@@ -445,6 +509,9 @@ birthweight_cleaned =
 head(birthweight_cleaned, 5)
 
 ```
+
+**Quick Dataframe Description:** 
+
 
 ### Proposed Regression Model
 
