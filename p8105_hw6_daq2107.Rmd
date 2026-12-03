@@ -5,9 +5,6 @@ date: "2026-12-01"
 output: github_document
 ---
 
-####### remember to include inline R and also number of observations and talk about relevant variables
-
-
 ## Loading necessary libraries for this assignment:
 
 ```{r libraries}
@@ -120,9 +117,6 @@ regress_p1_or =
 
 regress_p1_or
 
-####### can just provide general regression results or super specific
-
-
 # Now we can just obtain the adjusted odds ratio and the associated 
 # confidence intervals exclusively for the Male category so we can compare to women,
 # the base category:
@@ -189,8 +183,6 @@ nest_lm_all %>%
 
 To create our plot, we first need to organize the cities based on their estimated OR. We can use our _fct_reorder()_ function for this (like in the _Strings and Factors_ lecture). Then, we can directly use ggplot to create a plot with each point representing a different odds ratio. Moreover, Stack Overflow shows a good example of how to add error bars, which come from the confidence interval values we just calculated for each city's regression into our plot: https://stackoverflow.com/questions/58190520/confidence-interval-error-bars-for-ggplot
 
-##### do i have to add a null value line?
-
 
 ```{r plotting_or}
 
@@ -234,6 +226,9 @@ plot_summary =
 
 ```
 
+###### double check that the names are readable once knitted
+
+
 **Plot Description:** From the resulting plot, we can see that the obtained estimated OR values vary greatly between cities. From the `r plot_summary$total_cities` cities included in the analysis, we find that `r plot_summary$below_null` have an estimated adjusted odds ratio below the null value of 1 while `r plot_summary$below_null` have it below the null value of 1. For this latter group, we cannot establish statistical significance at the α = 0.05 significance level.
 
 
@@ -258,7 +253,10 @@ head(weather_df, 5)
 
 central_park_weather =
   weather_df %>% 
-  filter(name == "CentralPark_NY") %>%
+  
+  # I originally had thought that I needed to filter by Central Park name given the way the assignment instructions were written, but then after speaking during office hours TA, I realized that the filtering was the culprit of getting a weird distribution, so I removed it
+  
+  #filter(name == "CentralPark_NY") %>%
   drop_na(tmax, tmin, prcp) %>% # Dropping NA values like in Bootstrapping lecture
   select(tmax, tmin, prcp) #Selecting only the variables we need, per lecture notes
 
@@ -301,17 +299,15 @@ After generating the 5000 bootstrap samples, a regression is ran for each of our
 
 r2_values =
   centralp_bootstrap_results %>% 
-  select(.id, summary) %>% 
   unnest(summary) %>% # Using the 'summary' variable we generated during the bootstrapping
-  select(r.squared, .id)
+  select(.id, r.squared)
 
 # Now let us calculate the values for the coefficient ratio:
 
 coeff_ratio_values =
   centralp_bootstrap_results %>% 
-  select(.id, results) %>% # Using the 'results' variable we generated above
   unnest(results) %>% 
-  select(estimate, .id, term) %>% #'term' variable created by broom::tidy
+  select(.id, estimate, term) %>% #'term' variable created by broom::tidy
   
   # Now, just like we did in our 'Linear Models' lecture, we can make use of 'pivot_wider()'
   # to separate each estimate in a different column:
@@ -321,8 +317,10 @@ coeff_ratio_values =
   # We can now just simply calculate our estimate ratio by dividing the minimum temperature and the precipitation
   # terms:
   
-  mutate(ratio = tmin/prcp) %>% 
-  select(.id, ratio)
+  mutate(ratio = tmin/prcp)
+
+
+head(coeff_ratio_values,5)
 
 # Let us now visualize both our r-squared and our ratio values:
 
@@ -403,7 +401,7 @@ r2_estimate_plot =
 # Now plotting the results for coefficient ratio:
 
 coeff_estimate_plot =
-  all_results_p2 %>% 
+  coeff_ratio_values %>% 
   ggplot(aes(x = ratio)) +
   geom_density() +
   
@@ -463,7 +461,10 @@ coeff_plot_fixed
 
 ```
 
-**Plots Description:** From the generated plots, we can see some interesting results. The first plot on the distribution of bootstrapped R-squared estimates shows a somewhat bell-shaped curve with a slight skewness to the left. Most of the estimates are found around an R-squared value between 0.91 and 0.92. Moreover, we see with the lines from our 95% confidence intervals that a small portion of both ends of the distribution (i.e., tails) around 0.895 and 0.927 (from visual inspection).
+###### MODIFY DESCRIPTION BASED ON WHAT GUSTAVO SAYS
+
+
+**Plots Description:** From the generated plots, we can see some interesting results. The first plot on the distribution of bootstrapped R-squared estimates shows a somewhat bell-shaped curve with a slight skewness to the left. Most of the estimates are found around an R-squared value between 0.938 and 0.947. Moreover, we see with the lines from our 95% confidence intervals that a small portion of both ends of the distribution (i.e., tails) around 0.938 and 0.947 (from visual inspection).
 
 This is not the case for the distribution of bootstrapped coefficient rations, where, after zooming in to the middle 98% of the distribution to disregard (but not delete) the extreme values, we see a pyramidal distribution with a distinct peak around ratio 2200. Moreover, a significant portion of the estimates are found outside the bounds of the 95% confidence interval, which, along with the peculiar form of the distribution, I found particularly interesting.
 
@@ -508,36 +509,22 @@ birthweight_cleaned =
             4 ~ "Puerto Rican",
             8 ~ "Other"),
     mrace = fct_infreq(mrace),
-    malform = as.logical(malform)) %>% 
-  drop_na() # Dropping missing values across variables
+    malform = as.logical(malform)) 
   
-####### do i need to provide a count of missingness or can I just drop directly?
+# Checking for counts of missing data observations per each variable:
+
+birthweight_data %>% 
+  summarize(across(everything(), \(missing) sum(is.na(missing))))
+
+# We see that there is no missing data in our result!
 
 # Examining our cleaned data:
 
 head(birthweight_cleaned, 5)
 
-
-
-
-
-# Checking for missing values using a similar approach to the one we covered in our EDA lectures:
-
-#birthweight_data %>% 
-  #summarize(across(everything(), \(missing) sum(is.na(missing))))
-
-# We see that we have multiple missing values 
-
-
-
-  
-
-
 ```
 
-**Quick Dataframe Description:** From the output and doing an initial inspection of the cleaned data set, it contains `r nrow(birthweight_data)` observations and `r ncol(birthweight_data)` variables, where each observation corresponds to a single child.Our outcome of interest for the regression models below is birthweight (_bwt_).
-
-###### need to modify description, do I even have to??
+**Quick Dataframe Inspection:** From the output and doing an initial inspection of the cleaned data set, it contains `r nrow(birthweight_cleaned)` observations and `r ncol(birthweight_cleaned)` variables, where each observation corresponds to a single child. We did not find any missing data! Our outcome of interest for the regression models below is birthweight (_bwt_).
 
 
 ### Proposed Regression Model
@@ -547,8 +534,6 @@ For my proposed regression model, I want to look at the relationship between smo
 As for my hypothesis, I propose that, as the number of cigarettes a pregnant woman smokes per day increases, the child's birth weight will decrease. There are many factors, of course, that affect a child's birthweight, so I want to include in my regression model some of the most common ones, such as pre-pregnancy BMI, the mother's age, gestational age, and the baby's sex. I also decided to include family income and the mother's race, so that, along with age, the model accounts for both sociodemographic characteristics and variables related to pregnancy.
 
 While my initial selection of these variables was based on my personal knowledge and hypothesizing, after going to a TA's office hours I decided to do some preliminary Exploratory Data Analysis before jumping directly into the regression:
-
-####### how in depth do i have to do EDA??
 
 ```{r EDA}
 
@@ -575,7 +560,9 @@ smoking_eda %>%
 
 ```
 
-This is very interesting! We can see that, between smoking statuses, there is not as drastic of a difference for mean _____ and median _____ values. This motivates me even more to look at regression. It is important to note, however, that this model is not trying to establish causality whatsoever, simply looking at associations to satisfy curiosity:
+This is very interesting! We can see that, between smoking statuses, there is not as drastic of a difference for mean _____ and median _____ values. This motivates me even more to look at regression and seems like my proposal is reasonable. It is important to note, however, that this model is not trying to establish causality whatsoever.
+
+Let's do our regression:
 
 ```{r proposed_model}
 
@@ -597,16 +584,14 @@ birthweight_regression_results %>%
 
 birthweight_regression_summary =
   birthweight_regression %>% 
-  broom::glance()
+  broom::glance() # for the overall
 
 birthweight_regression_summary %>% 
   knitr::kable(digits = 3)
 
 ```
 
-**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r birthweight_regression_summary%>%pull(r.squared)%>%mean()%>%multiply_by(100)%>%round(2)`% of the variability in birthweight is explained by my proposed regression model. I would say that is relatively low, which I am surprised about.
-
-####### is this okay?
+**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r birthweight_regression_summary%>%pull(r.squared)%>%mean()%>%multiply_by(100)%>%round(2)`% of the variability in birthweight is explained by my proposed regression model. I would say that is relatively low, which I am surprised about. Overall, however, the model seems decent and reasonable :) (in my exprience as a little scientist).
 
 
 ### Plotting Proposed Regression
@@ -629,15 +614,9 @@ birthweight_cleaned %>%
   theme(plot.title = element_text(hjust = 0.5)) # Centering my title
 
 
-####### should I add a zero line?
-
-#geom_hline(yintercept = 0) +
-
 ```
 
 **Plot Description:** From the output plot, we can see that most residuals are centered around zero. While it may seem like there is potentially an increasing trend with smaller fitted birthweight values, there is truly not a clear increasing nor decreasing trend. This is not a bad thing! This random scattering of the residuals around zero means that we captured the data's signal instead of just noise. However, for smaller fitted values, the spread is much more scattered.
-
-Overall, while this seems like a good regression model to begin with (explaining approximately `r round(100*(birthweight_regression%>%broom::glance()%>%pull(r.squared)),2)`% of the observed birthweight variability), there is still considerable variability that the model is not able to explain.
 
 
 ### Cross-Validation
@@ -666,11 +645,11 @@ cv_birthweight =
   ) %>% 
   mutate(
     proposed_mod = map(train, \(df) lm(bwt ~ smoken + gaweeks + momage + ppbmi + babysex + 
-                                           fincome + mrace, data = birthweight_cleaned)),
-    length_mod = map(train, \(df) lm(bwt ~ blength + gaweeks, data = birthweight_cleaned)),
+                                           fincome + mrace, data = df)),
+    length_mod = map(train, \(df) lm(bwt ~ blength + gaweeks, data = df)),
     
     # Recall from 'Linear Models' lecture that using * automatically includes both main and interaction effects:
-    head_mod = map(train, \(df) lm(bwt ~ bhead * blength * babysex, data = birthweight_cleaned))
+    head_mod = map(train, \(df) lm(bwt ~ bhead * blength * babysex, data = df))
   ) %>% 
   # Obtaining the corresponding RMSEs for the testing data:
   mutate(
@@ -683,12 +662,52 @@ cv_birthweight =
 
 head(cv_birthweight, 5)
 
+
+# Let's make a plot to visualize our data:
+
+cv_birthweight_plot =
+  cv_birthweight %>% 
+  select(starts_with("rmse")) %>% 
+  pivot_longer(
+    everything(),
+    names_to = "model",
+    values_to = "rmse",
+    names_prefix = "rmse_"
+  ) %>% 
+  mutate(
+    model = case_match(
+      model,
+      "proposed_mod" ~ "Proposed Model",
+      "length_mod" ~ "Length Model (Comparison 1)",
+      "head_mod" ~ "Head Model (Comparison 2)"
+    ),
+    model = fct_reorder(model, rmse) # ordering
+  ) %>% 
+  ggplot(aes(x = model, y = rmse, fill = model)) + 
+  geom_violin() +
+  theme_minimal() +
+  labs(title = "Comparison of Regression Models")
+
+cv_birthweight_plot
+  
+  
+  
+  
+  cv_df |> 
+  select(starts_with("rmse")) |> 
+  pivot_longer(
+    everything(),
+    names_to = "model", 
+    values_to = "rmse",
+    names_prefix = "rmse_") |> 
+  mutate(model = fct_inorder(model)) |> 
+  ggplot(aes(x = model, y = rmse)) + geom_violin()
+
 ```
 
-########### do we need an extra plot here???? YES, REPLOT AND COMPARE BOTH FIGURES
+**Comparison Interpretation:** As a reminder, when the RMSE is low, the regression model is better at explaining the variability of the outcome variable. Therefore, as we can see from the resulting violin plot, my proposed model, while _reasonable_ (in my opinion), it does a poorer job at explaining the variability of birthweight in comparison to the two proposed models by the Professor. From the...
 
 
 
-
-
+## The End :) Have a wonderful day!
 
