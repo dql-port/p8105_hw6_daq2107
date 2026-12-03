@@ -10,6 +10,7 @@ output: github_document
 ```{r libraries}
 
 library(tidyverse) # For piping and ggplot
+library(modelr) # Used for bootstrapping
 
 ```
 
@@ -196,6 +197,60 @@ all_cities_plot =
 **Plot Description:**
 
 ######### PENDING
+
+## Problem 2: Central Park Weather Data
+
+For this problem, we will make use of the Central Park weather data frame imported from our _P8105 Datasets_ course package. Given the irregular distribution of our max temperature (_tmax_), minimum temperature (_tmin_), and precipitation (_prcp_) variables, we can make use of Bootstrapping method to produce estimates of ____.
+
+We can follow a similar approach as the one utilized during our _Bootstrapping_ lecture:
+
+```{r strapping_the_boots}
+
+# Getting our data from the P8105 Datasets package we have used in previous homeworks:
+
+library(p8105.datasets)
+data("weather_df")
+
+# Quick inspection to refresh our memory:
+
+head(weather_df, 5)
+
+# Now, the problem directly specifies we need the data for Central Park, so we need to filter by the weather station's name so it is only central park:
+
+central_park_weather =
+  weather_df %>% 
+  filter(name == "CentralPark_NY") %>% 
+  drop_na(tmax, tmin, prcp) %>% # Dropping NA values like in Bootstrapping lecture
+  select(tmax, tmin, prcp) #Selecting only the variables we need, per lecture notes
+
+# Now, we can run our bootstrap samples using 'modelr::bootstrap()' just like we did in lecture:
+
+set.seed(1) # Setting the seed to make sure the lovely TA Team is able to reproduce the same results :)
+
+central_park_bootstraps =
+  central_park_weather %>% 
+  modelr::bootstrap(n = 5000)  # running our 5000 boot straps
+
+# Examining our results:
+
+head(central_park_bootstraps, 5)
+
+# Now we can analyze the boot strap samples in a similar fashion like we did in our 'Bootstrapping' lecture:
+
+central_bootstrap_results =
+  central_park_bootstraps %>% 
+  mutate(
+    #We run our regression for each sample and obtaining results and general summary:
+    models = map(strap_sample, \(df) lm(tmax ~ tmin + prcp, data = df) ),
+    results = map(models, broom::tidy), # this helps with getting ratio of coefficients
+    summary = map(models, broom::glance)) %>% # this helps with extracting the r-squared
+  select(-strap_sample, -models) %>% 
+  unnest(results)
+
+```
+
+Now that we got our general results, we need to work on 
+
 
 
 
