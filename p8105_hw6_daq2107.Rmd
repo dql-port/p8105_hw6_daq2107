@@ -5,12 +5,15 @@ date: "2026-12-01"
 output: github_document
 ---
 
+####### remember to include inline R and also number of observations and talk about relevant variables
+
+
 ## Loading necessary libraries for this assignment:
 
 ```{r libraries}
 
 library(tidyverse) # For piping and ggplot
-library(modelr) # Used for bootstrapping
+library(modelr) # Used for bootstrapping and cross-validation
 
 ```
 
@@ -344,10 +347,147 @@ estimate_plot
 **Plot Description:** From the generated plot, we can observe that___
 
 
+## Problem 3: Determinants of Children's Birthweigt
+
+For this problem, we are looking at the effects of different determinants on a child's birth weight. The dataset provided by Prof. Goldsmith consists of approximately 4000 children and includes variables related to the baby's anatomy--such as their sex, head circumference, and body length--as well as sociodemographic variables like family income and their parents' race, and other characteristics of the mother, such as height, number of previous births, BMI, etc.
+
+### Loading and Cleaning Data
+
+As always, let us first and foremost load and clean the data. Per the assignment instructions, we need too make sure that the numeric variables that are actually representing categorical data must be converted into factors. We also check and drop missing values:
+
+```{r loading_baby_data}
+
+birthweight_data =
+  read_csv("./HW6_Data/birthweight.csv") %>% 
+  janitor::clean_names()  # Cleaning names using the janitor package
+  
+# Checking the typing of each of the variables:
+  
+str(birthweight_data)
+
+# From the initial check on the data types of each variable, those corresponding to the father and mother's race, the  presence of malformations, and the baby's sex, should be transformed from a numeric variable into a factor:
+
+birthweight_cleaned = 
+  birthweight_data %>% 
+  
+  # Matching labels to those provided in the assignment instructions:
+  mutate(
+    mrace = factor(mrace, levels = c(1, 2, 3, 4, 8), labels = c("White", "Black", "Asian", 
+                                                                "Puerto Rican", "Other")),
+    frace = factor(frace, levels = c(1, 2, 3, 4, 8, 9), labels = c("White", "Black", "Asian", 
+                                                                   "Puerto Rican", "Other", "Unknown")),
+    malform = factor(malform, levels = c(0, 1), labels = c("Absent", "Present")),
+    babysex = factor(babysex, levels = c(1, 2), labels = c("Male", "Female"))
+  ) %>% 
+  drop.na()
+
+############ just drop all the missing data???
+
+  
+# Examining our cleaned data:
+
+head(birthweight_cleaned, 5)
 
 
+```
+
+### Proposed Regression Model
+
+For my proposed regression model, I want to look at the relationship between smoking during pregnancy and a child's birth weight. We know that smoking while pregnant is bad, but it would be illustrative to quantify this association. 
+
+As for my hypothesis, I propose that, as the number of cigarettes a pregnant woman smokes per day increases, the child's birth weight will decrease. There are many factors, of course, that affect a child's birthweight, so I want to include in my regression model some of the most common ones, such as pre-pregnancy BMI, the mother's age, gestational age, and the baby's sex. I also decided to include the family income and the mother's race, so that, along with age, the model accounts for both sociodemographic characteristics and variables related to pregnancy.
+
+It is important to note that this model is not trying to establish causality whatsoever, simply looking at associations to satisfy curiosity:
+
+```{r proposed_model}
+
+# Running the proposed regression:
+
+birthweight_regression =
+  lm(bwt ~ smoken + gaweeks + momage + ppbmi + babysex + fincome + mrace, data = birthweight_cleaned)
+
+# Checking the regression results:
+
+birthweight_regression %>% 
+  broom::tidy(conf.int = TRUE) %>% 
+  knitr::kable(digits = 3)
+
+# Checking for the summarized/overall stats using the 'glance()' function:
+
+birthweight_regression %>% 
+  broom::glance() %>% 
+  knitr::kable(digits = 3)
+
+```
+
+Now that we have ran the proposed regression, we can plot our data to see how well the models fits (i.e., checking for residuals). Grabbing inspiration from the diagnostics we ran during the _Linear Models_ lecture, and per the assignment instructions, we can use the _add_predictions()_ and _add_residuals()_ functions to make our plot along with our reliable _ggplot()_ package:
+
+```{r plotting_residuals}
+
+# Constructing our plot of model residuals against fitted values:
+
+birthweight_regression %>% 
+  modelr::add_predictions() %>% 
+  modelr::add_residuals() %>% 
+  ggplot(aes(x = pred, y = resid)) +
+  geom_point(color = "orange", alpha = 0.5) + # Making them slightly translucent for visibility
+  theme_minimal() + # For aesthetics
+  labs(title = "Regression Residuals vs. Fitted Birth Weight Values",
+       x = "Birthweight (Grams)",
+       y = "Residuals (Grams)") +
+  theme(plot.title = element_text(hjust = 0.5)) # Centering my title
+
+```
+
+**Plot Description:** From the output plot, we can see that ____
 
 
+### Cross-Validation
+
+Now that we have built the proposed model, we can compare it to two others:
+
+1. One using length at birth and gestational age as predictors (main effects only)
+2. One using head circumference, length, sex, and all interactions (including the three-way interaction) between these
+
+To do this, we can follow the steps taken in the _Cross Validation_ lecture when we compared predicted performance to other models. Therefore, we can make use of our _crossv_mc()_ function to preform the training and testing split many times. Then, we can make use of the _map()_ function to fit the candidate models and assess prediction accuracy with the testing data. This process, like covered in lecture, makes use of the root mean squared error (i.e., RMSE), which is lower for models that are better at prediction:
+
+```{r cross_validating}
+
+# Setting our seed for reproducibility:
+
+set.seed(1)
+
+# Just like we did in lecture, we can create 100 testing/training sets:
+
+cv_birthweight =
+  crossv_mc(birthweight_cleaned, 100) %>% 
+  # Converting to tibbles:
+  mutate(
+    train = map(train, as_tibble),
+    test = map(test, as_tibble)
+  ) %>% 
+  mutate(
+    proposed_mod = map(train, \(df) lm(bwt ~ smoken + gaweeks + momage + ppbmi + babysex + 
+                                           fincome + mrace, data = birthweight_cleaned)),
+    length_mod = map(train, \(df) lm(bwt ~ blength + gaweeks, data = birthweight_cleaned)),
+    
+    # Recall from 'Linear Models' lecture that using * automatically includes both main and interaction effects:
+    head_mod = map(train, \(df) lm(bwt ~ bhead * blength * babysex, data = birthweight_cleaned))
+  ) %>% 
+  # Obtaining the corresponding RMSEs for the testing data:
+  mutate(
+    rmse_proposed_mod = map2_dbl(proposed_mod, test, \(mod, df) rmse(model = mod, data = df)),
+    rmse_length_mod = map2_dbl(length_mod, test, \(mod, df) rmse(model = mod, data = df)),
+    rmse_head_mod = map2_dbl(head_mod, test, \(mod, df) rmse(model = mod, data = df)),
+  )
+
+# Taking a look at the cross validation:
+
+head(cv_birthweight, 5)
+
+```
+
+########### do we need an extra plot here????
 
 
 
