@@ -41,6 +41,8 @@ names(homicide_data)
 
 ###### need to work more on this
 
+## Cleaning The Data
+
 Now we can create our _city_state_ variable and a binary _homicide_solved_ variable using our old and reliable _mutate()_ function. For _city_state_ we can make use of _str_c()_ function, just like we did in Homework 5, to concatenate the _city_ and _state_ functions into a single string separated by a comma. For _homicide_solved_ we can create a Boolean evaluation within a _as.numeric()_ function to obtain a binary 1 or 0 result, using a similar approach as in lecture ____ In this same _mutate()_ pipe, we can verify that _victim_age_ is numeric using _as.numeric_, and then using a couple of _filter()_ functions to remove the four cities mentioned in the assignment instructions and restrict the _victim_race_ analysis to only Black and White individuals:
 
 ```{r creating_variables}
@@ -77,6 +79,42 @@ head(homicide_cleaned, 5)
 
 ```
 
+## Running a Logistic Regression
+
+Now that we have created a clean data frame, we can move into running a logistic regression, where we regress the homicide resolved status on the victim's age, sex, and race. To do this, we make use of the _glm()_ function (i.e., general linear model, which accounts for logistic regression since we have a categorical binary outcome). We can save the results of our output to an object, tidy it, and obtain the estimate and confidence intervals (CI) of the odds ratio for homicides solved between male and female victims:
+
+```{r glm_regression}
+
+# Creating a data frame only for Baltimore, just like we did in the 'Linear Models' lecture:
+
+baltimore_df =
+  homicide_cleaned %>% 
+  filter(city_state == "Baltimore, MD")
+
+# Now we run our regression using glm(), again, just like in the 'Linear Models' lecture:
+
+regress_p1 =
+  glm(homicide_resolved ~ victim_age + victim_sex + victim_race,
+      data = baltimore_df, family = binomial())
+
+# Now we run 'broom::tidy' per the instructions and obtaining the odds ratio:
+
+regress_p1_or =
+  regress_p1 %>% 
+  broom::tidy(conf.int = TRUE) %>% #Need to specify this so we are able to obtain CI bounds
+  
+  #Recall that that glm gives estimate and confidence interval bounds in log, so for the odds ratio we need to exponentiate:
+  mutate(odds_ratio = exp(estimate), CI_high = exp(conf.high), CI_low = exp(conf.low))
+
+# Let's now look at the tidied results of the regression:
+
+regress_p1_or
+
+
+```
+**Regression Results:** As we can see from the above results, the adjusted odds ratio for male victims compared to female victims is ____. We can interpret this as _____
+
+##### PENDING
 
 
 
