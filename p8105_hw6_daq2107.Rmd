@@ -470,61 +470,112 @@ This is not the case for the distribution of bootstrapped coefficient rations, w
 
 ## Problem 3: Determinants of Children's Birthweigt
 
-For this problem, we are looking at the relationship between different determinants on a child's birth weight. The dataset provided by Prof. Goldsmith consists of approximately 4000 children and includes variables related to the baby's anatomy--such as their sex, head circumference, and body length--as well as sociodemographic variables like family income and their parents' race, and other characteristics of the mother, such as height, number of previous births, BMI, etc.
+For this problem, we are looking at the relationship between different determinants and a child's birth weight. The dataset provided by our dear Prof. Goldsmith consists of approximately 4000 children and includes variables related to the baby's anatomy--such as their sex, head circumference, and body length--as well as sociodemographic variables like family income and their parents' race, and other characteristics of the mother, such as height, number of previous births, BMI, etc.
 
 ### Loading and Cleaning Data
 
-As always, let us first and foremost load and clean the data. Per the assignment instructions, we need too make sure that the numeric variables that are actually representing categorical data must be converted into factors. We also check and drop missing values:
+As always, let us first and foremost load and clean the data. Per the assignment instructions, we need to make sure that the numeric variables that actually represent categorical data are converted into factors. We also check and drop missing values:
 
 ```{r loading_baby_data}
 
-birthweight_data =
+birthweight_cleaned =
   read_csv(file = "./HW6_Data/birthweight.csv",
-           na = c("","NA", ".")) # We use this to make sure R understands these patterns as NA
-  janitor::clean_names()  # Cleaning names using the janitor package
+           na = c("","NA", ".")) %>%  # We use this to make sure R understands these patterns as NA
+  janitor::clean_names() %>%  # Cleaning names using the janitor package
   
-# Checking the typing of each of the variables:
-  
-str(birthweight_data)
-
-# From the initial check on the data types of each variable, those corresponding to the father and mother's race, the  presence of malformations, and the baby's sex, should be transformed from a numeric variable into a factor:
-
-birthweight_cleaned = 
-  birthweight_data %>% 
-  
-  # Matching labels to those provided in the assignment instructions:
+# From the initial check on the data types of each variable, those corresponding to the father and mother's race, the  presence of malformations, and the baby's sex, should be transformed from a numeric variable into a factor. Here I am following the exact same procedure as the one done in the 'Statistical Learning' lecture:
   mutate(
-    mrace = factor(mrace, levels = c(1, 2, 3, 4, 8), labels = c("White", "Black", "Asian", 
-                                                                "Puerto Rican", "Other")),
-    frace = factor(frace, levels = c(1, 2, 3, 4, 8, 9), labels = c("White", "Black", "Asian", 
-                                                                   "Puerto Rican", "Other", "Unknown")),
-    malform = factor(malform, levels = c(0, 1), labels = c("Absent", "Present")),
-    babysex = factor(babysex, levels = c(1, 2), labels = c("Male", "Female"))
-  ) %>% 
-  drop.na()
-
+    babysex = 
+        case_match(babysex,
+            1 ~ "Male",
+            2 ~ "Female"
+        ),
+    babysex = fct_infreq(babysex),
+    frace = 
+        case_match(frace,
+            1 ~ "White",
+            2 ~ "Black", 
+            3 ~ "Asian", 
+            4 ~ "Puerto Rican", 
+            8 ~ "Other",
+            9 ~ "Unknown"),
+    frace = fct_infreq(frace),
+    mrace = 
+        case_match(mrace,
+            1 ~ "White",
+            2 ~ "Black", 
+            3 ~ "Asian", 
+            4 ~ "Puerto Rican",
+            8 ~ "Other"),
+    mrace = fct_infreq(mrace),
+    malform = as.logical(malform)) %>% 
+  drop_na() # Dropping missing values across variables
   
+####### do i need to provide a count of missingness or can I just drop directly?
+
 # Examining our cleaned data:
 
 head(birthweight_cleaned, 5)
 
+
+
+
+
+# Checking for missing values using a similar approach to the one we covered in our EDA lectures:
+
+#birthweight_data %>% 
+  #summarize(across(everything(), \(missing) sum(is.na(missing))))
+
+# We see that we have multiple missing values 
+
+
+
+  
+
+
 ```
 
-**Quick Dataframe Description:** 
+**Quick Dataframe Description:** From the output and doing an initial inspection of the cleaned data set, it contains `r nrow(birthweight_data)` observations and `r ncol(birthweight_data)` variables, where each observation corresponds to a single child.Our outcome of interest for the regression models below is birthweight (_bwt_).
+
+###### need to modify description, do I even have to??
 
 
 ### Proposed Regression Model
 
-For my proposed regression model, I want to look at the relationship between smoking during pregnancy and a child's birth weight. We know that smoking while pregnant is bad, but it would be illustrative to quantify this association. 
+For my proposed regression model, I want to look at the relationship between smoking during pregnancy and a child's birth weight. We been told _ad nauseum_ that smoking while pregnant is bad since it can affect fetal development, but it would be illustrative to quantify this association (or at least it is interesting to me).
 
-As for my hypothesis, I propose that, as the number of cigarettes a pregnant woman smokes per day increases, the child's birth weight will decrease. There are many factors, of course, that affect a child's birthweight, so I want to include in my regression model some of the most common ones, such as pre-pregnancy BMI, the mother's age, gestational age, and the baby's sex. I also decided to include the family income and the mother's race, so that, along with age, the model accounts for both sociodemographic characteristics and variables related to pregnancy.
+As for my hypothesis, I propose that, as the number of cigarettes a pregnant woman smokes per day increases, the child's birth weight will decrease. There are many factors, of course, that affect a child's birthweight, so I want to include in my regression model some of the most common ones, such as pre-pregnancy BMI, the mother's age, gestational age, and the baby's sex. I also decided to include family income and the mother's race, so that, along with age, the model accounts for both sociodemographic characteristics and variables related to pregnancy.
+
+While my initial selection of these variables was based on my personal knowledge and hypothesizing, after going to a TA's office hours I decided to do some preliminary Exploratory Data Analysis before jumping directly into the regression:
+
+####### how in depth do i have to do EDA??
+
+```{r EDA}
+
+# Doing a quick check of smoking status:
+
+smoking_eda =
+  birthweight_cleaned %>% 
+  mutate(smoking_status = case_when( # Putting better labels
+    smoken == 0 ~ "Non-smoker",
+    smoken > 0 ~ "Smoker"
+    )) %>% 
+  group_by(smoking_status) %>%  # Grouping by the smoker group
+  summarize(n_obs = n(),
+    mean_bwt = mean(bwt),
+    median_bwt = median(bwt),
+    sd_bwt = sd(bwt)
+  )
+  
+# Now, let's see what the quick EDA shows:
+
+smoking_eda %>% 
+  knitr::kable(digits = 3)
 
 
-########## MENTION IF THERE IS AN EXPLANATORY ANALYSIS THAT YOU DID IN ORDER TO BUILD THIS MODEL
+```
 
-
-
-It is important to note that this model is not trying to establish causality whatsoever, simply looking at associations to satisfy curiosity:
+This is very interesting! We can see that, between smoking statuses, there is not as drastic of a difference for mean _____ and median _____ values. This motivates me even more to look at regression. It is important to note, however, that this model is not trying to establish causality whatsoever, simply looking at associations to satisfy curiosity:
 
 ```{r proposed_model}
 
@@ -535,38 +586,58 @@ birthweight_regression =
 
 # Checking the regression results:
 
-birthweight_regression %>% 
-  broom::tidy(conf.int = TRUE) %>% 
+birthweight_regression_results =
+  birthweight_regression %>% 
+  broom::tidy(conf.int = TRUE)
+
+birthweight_regression_results %>% 
   knitr::kable(digits = 3)
 
 # Checking for the summarized/overall stats using the 'glance()' function:
 
-birthweight_regression %>% 
-  broom::glance() %>% 
+birthweight_regression_summary =
+  birthweight_regression %>% 
+  broom::glance()
+
+birthweight_regression_summary %>% 
   knitr::kable(digits = 3)
 
 ```
 
-Now that we have ran the proposed regression, we can plot our data to see how well the models fits (i.e., checking for residuals). Grabbing inspiration from the diagnostics we ran during the _Linear Models_ lecture, and per the assignment instructions, we can use the _add_predictions()_ and _add_residuals()_ functions to make our plot along with our reliable _ggplot()_ package:
+**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r birthweight_regression_summary%>%pull(r.squared)%>%mean()%>%multiply_by(100)%>%round(2)`% of the variability in birthweight is explained by my proposed regression model. I would say that is relatively low, which I am surprised about.
+
+####### is this okay?
+
+
+### Plotting Proposed Regression
+
+Now that we have run my proposed regression, we can plot our data to see how well the model fits (i.e., checking for residuals against fitted values). Grabbing inspiration from the diagnostics we ran during the _Linear Models_ lecture, and per the assignment instructions, we can use the _add_predictions()_ and _add_residuals()_ functions to make our plot along with our reliable _ggplot()_ package:
 
 ```{r plotting_residuals}
 
 # Constructing our plot of model residuals against fitted values:
 
-birthweight_regression %>% 
-  modelr::add_predictions() %>% 
-  modelr::add_residuals() %>% 
+birthweight_cleaned %>% 
+  modelr::add_predictions(birthweight_regression) %>% # Using the proposed regression data
+  modelr::add_residuals(birthweight_regression) %>% 
   ggplot(aes(x = pred, y = resid)) +
   geom_point(color = "orange", alpha = 0.5) + # Making them slightly translucent for visibility
   theme_minimal() + # For aesthetics
-  labs(title = "Regression Residuals vs. Fitted Birth Weight Values",
-       x = "Birthweight (Grams)",
+  labs(title = "Regression Residuals vs. Fitted Birthweight Values",
+       x = "Fitted Birthweight Values (Grams)",
        y = "Residuals (Grams)") +
   theme(plot.title = element_text(hjust = 0.5)) # Centering my title
 
+
+####### should I add a zero line?
+
+#geom_hline(yintercept = 0) +
+
 ```
 
-**Plot Description:** From the output plot, we can see that ____
+**Plot Description:** From the output plot, we can see that most residuals are centered around zero. While it may seem like there is potentially an increasing trend with smaller fitted birthweight values, there is truly not a clear increasing nor decreasing trend. This is not a bad thing! This random scattering of the residuals around zero means that we captured the data's signal instead of just noise. However, for smaller fitted values, the spread is much more scattered.
+
+Overall, while this seems like a good regression model to begin with (explaining approximately `r round(100*(birthweight_regression%>%broom::glance()%>%pull(r.squared)),2)`% of the observed birthweight variability), there is still considerable variability that the model is not able to explain.
 
 
 ### Cross-Validation
