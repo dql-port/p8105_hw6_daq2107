@@ -19,7 +19,7 @@ library(modelr) # Used for bootstrapping and cross-validation
 
 ## Problem 1: Homicide Data
 
-For this problem, we are using publicly available USA homicidedata from _The Washington Post_ found on GitHub.
+For this problem, we are using publicly available USA homicide data from _The Washington Post_ found on GitHub. The data examines homicide resolution across 50 cities in the United States.
 
 We first need to import the downloaded CSV file from the public repository using our well-known _read_csv()_ function.
 
@@ -41,24 +41,26 @@ names(homicide_data)
 
 ```
 
-**Description:** An initial inspection shows that the data frame contains _____ variables and _____ observations. 
+**Description:** An initial inspection shows that the data frame contains `r nrow(homicide_data)` observations and 
+`r ncol(homicide_data)` variables, where each observation corresponds to an individual homicide case. Among the variables in the data frame, those of interest for our analysis include the victim's age (_victim_age_), sex (_victim_sex_), and race ( _victim_race_), as well as the geographical location of the homicide (_city_ and _state_), and the status of the homicide case (_disposition_).
 
-###### need to work more on this
-######### PENDING
 
 ### Cleaning The Data
 
-Now we can create our _city_state_ variable and a binary _homicide_solved_ variable using our old and reliable _mutate()_ function. For _city_state_ we can make use of _str_c()_ function, just like we did in Homework 5, to concatenate the _city_ and _state_ functions into a single string separated by a comma. For _homicide_solved_ we can create a Boolean evaluation within a _as.numeric()_ function to obtain a binary 1 or 0 result, using a similar approach as in lecture ____ In this same _mutate()_ pipe, we can verify that _victim_age_ is numeric using _as.numeric_, and then using a couple of _filter()_ functions to remove the four cities mentioned in the assignment instructions and restrict the _victim_race_ analysis to only Black and White individuals:
+Now we can create our _city_state_ variable and a binary _homicide_resolved_ variable using our old and reliable _mutate()_ function. For _city_state_ we can make use of the _str_c()_ function, just like we did in Homework 5, to concatenate the _city_ and _state_ variables into a single string separated by a comma.
+For _homicide_resolved_ we can create a Boolean evaluation within an _as.numeric()_ function to obtain a binary 1 or 0 result, using a similar approach as in the _Linear Models_ lecture. In this same _mutate()_ function line, we can verify that _victim_age_ is numeric using _as.numeric_, and then make use of a couple of _filter()_ functions to remove the four cities mentioned in the assignment instructions and restrict the _victim_race_ analysis to only Black and White victims:
 
 ```{r creating_variables}
 
 homicide_cleaned = 
   homicide_data %>% 
   mutate(
-    # We can create the 'city_state' variable making use of the already existent 'city' and 'state' variales and concatenating the string values and separating with a comma:
+    # We can create the 'city_state' variable making use of the already existent 'city'
+    #and 'state' variables and concatenating the string values and separating with a comma:
     city_state = str_c(city, ", ", state),
     
-    # Creating a binary variable detailing if the homicide was solved our not. We can use similar code as the one from lecture _____:
+    # Creating a binary variable detailing if the homicide was solved our not. We can use similar 
+    #code as the one from lecture on Linear Models:
     homicide_resolved = as.numeric(disposition == "Closed by arrest"),
     
     # Making sure that 'victim_age' is numeric:
@@ -84,9 +86,11 @@ head(homicide_cleaned, 5)
 
 ```
 
+**Description:** After cleaning the data, we are left with a data frame containing `r nrow(homicide_cleaned)` observations from `r n_distinct(homicide_cleaned$city_state)` different cities.
+
 ### Baltimore's Logistic Regression
 
-Now that we have created a clean data frame, we can move into running a logistic regression, where we regress the homicide resolved status on the victim's age, sex, and race. To do this, we make use of the _glm()_ function (i.e., general linear model, which accounts for logistic regression since we have a categorical binary outcome). We can save the results of our output to an object, tidy it, and obtain the estimate and confidence intervals (CI) of the odds ratio for homicides solved between male and female victims:
+Now that we have created a clean data frame, we can move into running a logistic regression, where we regress the homicide resolution status on the victim's age, sex, and race. To do this, we make use of the _glm()_ function (i.e., Generalized Linear Model), which accounts for logistic regression since we have a categorical binary outcome. Note that we need to use _family = binomial()_ precisely because we are dealing with a binary outcome. We can save the results of our output to an object, tidy it, and obtain the estimate and 95% confidence intervals (CI) of the adjusted odds ratio for homicide resolution comparing between male and female victims (and adjusting for race and age):
 
 ```{r glm_regression}
 
@@ -114,6 +118,11 @@ regress_p1_or =
 # Let's now look at the tidied results of the regression:
 
 regress_p1_or
+
+# Now we can just obtain the adjusted odds ratio and the associated 
+# confidence intervals exclusively for the Male category so we can coompare to women:
+
+
 
 
 ```
