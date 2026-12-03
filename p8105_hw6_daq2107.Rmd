@@ -13,6 +13,77 @@ library(tidyverse) # For piping and ggplot
 
 ```
 
+## Problem 1: Homicide Data
+
+For this problem, we are using publicly available USA homicidedata from _The Washington Post_ found on GitHub.
+
+We first need to import the downloaded CSV file from the public repository using our well-known _read_csv()_ function.
+
+```{r loading_data}
+
+# Loading the homicide data found in the GitHub repository:
+
+homicide_data =
+  read_csv("./HW6_Data/homicide-data.csv") %>% 
+  janitor::clean_names() # Cleaning names using the janitor package
+
+# Examining our data:
+
+head(homicide_data, 5)
+
+# Now inspecting the variables from the data frame:
+
+names(homicide_data)
+
+```
+
+**Description:** An initial inspection shows that the data frame contains _____ variables and _____ observations. 
+
+###### need to work more on this
+
+Now we can create our _city_state_ variable and a binary _homicide_solved_ variable using our old and reliable _mutate()_ function. For _city_state_ we can make use of _str_c()_ function, just like we did in Homework 5, to concatenate the _city_ and _state_ functions into a single string separated by a comma. For _homicide_solved_ we can create a Boolean evaluation within a _as.numeric()_ function to obtain a binary 1 or 0 result, using a similar approach as in lecture ____ In this same _mutate()_ pipe, we can verify that _victim_age_ is numeric using _as.numeric_, and then using a couple of _filter()_ functions to remove the four cities mentioned in the assignment instructions and restrict the _victim_race_ analysis to only Black and White individuals:
+
+```{r creating_variables}
+
+homicide_cleaned = 
+  homicide_data %>% 
+  mutate(
+    # We can create the 'city_state' variable making use of the already existent 'city' and 'state' variales and concatenating the string values and separating with a comma:
+    city_state = str_c(city, ", ", state),
+    
+    # Creating a binary variable detailing if the homicide was solved our not. We can use similar code as the one from lecture _____:
+    homicide_resolved = as.numeric(disposition == "Closed by arrest"),
+    
+    # Making sure that 'victim_age' is numeric:
+    
+    victim_age = as.numeric(victim_age)
+    ) %>% 
+  
+  #Filtering out the cities specified by the instructions:
+  
+  filter( # Note the '!' to indicate NOT keeping these values
+    !(city_state %in% c("Dallas, TX", "Phoenix, AZ", "Kansas City, MO", "Tulsa, AL"))
+  ) %>% 
+  
+  # Now only including 'white' and 'black' racial categories:
+  
+  filter(
+    victim_race %in% c("Black", "White")
+  )
+  
+# Now, let's take a look at the cleaned data frame:
+
+head(homicide_cleaned, 5)
+
+```
+
+
+
+
+
+
+
+
 
 
 
