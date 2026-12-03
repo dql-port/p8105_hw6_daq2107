@@ -14,6 +14,7 @@ output: github_document
 
 library(tidyverse) # For piping and ggplot
 library(modelr) # Used for bootstrapping and cross-validation
+library(knitr) # For tables
 
 ```
 
@@ -119,21 +120,26 @@ regress_p1_or =
 
 regress_p1_or
 
+####### can just provide general regression results or super specific
+
+
 # Now we can just obtain the adjusted odds ratio and the associated 
-# confidence intervals exclusively for the Male category so we can coompare to women:
+# confidence intervals exclusively for the Male category so we can compare to women,
+# the base category:
 
-
+regress_p1_or %>% 
+  filter(term == "victim_sexMale") %>% 
+  select(term, odds_ratio, CI_low, CI_high) %>% 
+  knitr::kable(digits=3)
 
 
 ```
-**Regression Results:** As we can see from the above results, the adjusted odds ratio for male victims compared to female victims is ____. We can interpret this as _____
-
-######### PENDING
+**Regression Results:** As we can see from the above results, the adjusted odds ratio for homicide resolution for male victims compared to female victims is `r round(baltimore_or$odds_ratio, 2)`, with a 95% confidence interval of (`r round(baltimore_or$CI_low, 2)`,`r round(baltimore_or$CI_high, 2)`). We can interpret this as, when we hold the victim's age and race constant, the odds of a homicide being resolved in Baltimore is approximately `r round((1 - baltimore_or$odds_ratio) * 100, 2)`% lower for male victims compared to female victims. As we can see, the null value of 1 is not contained withing the 95% CI, and we can say that we have sufficient evidence to determine the association is statistically significant at the α = 0.05 significance level.
 
 
 ### Logistic Regression in All Cities
 
-Now, we can follow a similar approach as the one above using the _glm()_ function for all of the cities in the data frame. This is an iteration problem, so recalling the content from the _Iteration_ lectures and as seen in the _Linear Models_ lecture, we can use our _nest()_ and _map()_ functions to do this:
+Now, we can follow a similar approach to the one above using the _glm()_ function for all of the cities in the data frame. This is an iteration problem, so recalling the content from the _Iteration and List Columns_ lectures, and as seen in the _Linear Models_ lecture, we can use our _nest()_ and _map()_ functions to do this. Then, we can use _map()_ again to clean up the results from each regression, and then just repeat the same process as above to generate the 95% CI:
 
 ```{r regress_all_cities}
 
@@ -162,9 +168,11 @@ nest_lm_all =
   # Now, because we again want an odds ratio, we need to exponentiate:
   
   mutate(odds_ratio = exp(estimate), CI_high = exp(conf.high), CI_low = exp(conf.low)) %>% 
+  # We extract only the estimate for male victims, like we did above:
+  filter(term == "victim_sexMale") %>% 
   
   # Keeping only the needed variables:
-  select(city_state, odds_ratio, CI_low, CI_high) %>% 
+  select(city_state, odds_ratio, CI_low, CI_high)
   
   
 # We can now look at the results of the regression:
@@ -172,43 +180,62 @@ nest_lm_all =
 nest_lm_all %>% 
   knitr::kable(digits = 3)
   
-
 ```
 
-**Regression Results:** As we can see from the above results, the ____
+**Regression Results:** As we can see from the above results, we extracted the adjusted odds ratio of homicide being resolved for male victims compared to female victims (and their corresponding 95% CI) for all cities, holding victim's race and age constant, with `r nrow(nest_lm_all)` different observations. From all these cities, the median adjusted odds ratio of `r round(median(nest_lm_all$odds_ratio), 2)`.
 
 
 ### Plotting ORs and CIs
 
-To create our plot, we first need to organize the cities based on their estimated OR. We can use our _fct_reorder()_ variable for this. Then, we can directly use ggplot to create a bar plot just like in the _Linear Models_ lecture. Moreover, Stack Overflow shows a good example of how to add bars detailing the confidence interval for each regression into our plot: https://stackoverflow.com/questions/58190520/confidence-interval-error-bars-for-ggplot
+To create our plot, we first need to organize the cities based on their estimated OR. We can use our _fct_reorder()_ function for this (like in the _Strings and Factors_ lecture). Then, we can directly use ggplot to create a plot with each point representing a different odds ratio. Moreover, Stack Overflow shows a good example of how to add error bars, which come from the confidence interval values we just calculated for each city's regression into our plot: https://stackoverflow.com/questions/58190520/confidence-interval-error-bars-for-ggplot
+
+##### do i have to add a null value line?
 
 
 ```{r plotting_or}
 
 all_cities_plot =
   nest_lm_all %>% 
+  
+  # Ordering our data according to OR values, per instructions:
   mutate(city_state = fct_reorder(city_state, odds_ratio)) %>% 
   ggplot(aes(x = city_state, y = odds_ratio)) +
   geom_point() +
-  geom_errorbar(ymin = CI_low, ymax = CI_high, color = "red") + 
+  # Adding CI bars per the StackOverflow example:
+  geom_errorbar(aes(ymin = CI_low, ymax = CI_high, color = "red")) + 
+  
+  #Adding a line corersponding to the null value, for quick visualization of statistical significance to see if it falls within the CI:
+  
+  geom_hline(yintercept = 1) +
   
   # Flipping the coordinates to better visualize the plot:
-  
   coord_flip() +
   theme_minimal() + #Making things more aesthetic
   theme(plot.title = element_text(hjust = 0.5), # Centering my title
-        plot.subtitle = element_text(hjust = 0.5)) + # Centering my subtitle
-  labs(title = "Adjusted Odds Ratio of Homicide Resolution Across Multiple Cities", 
+        plot.subtitle = element_text(hjust = 0.5), # Centering my subtitle
+        legend.position = "none") + # Removing our legend
+  labs(title = "Adjusted Odds Ratio of Homicide Resolution Across All Cities", 
        subtitle = "Odds Ratio Compares Male vs. Female Victims",
        x = "City",
-       y = "Adjusted Odds Ratio")
+       y = "Adjusted Odds Ratio (with 95% CI)")
   
+# And now let's look at the plot:
+
+all_cities_plot
+
+# Creating some quick variables for my interpretation below:
+
+plot_summary =
+  nest_lm_all %>% 
+  summarize(
+    total_cities = n(),
+    below_null = sum(odds_ratio < 1),
+    above_null = sum(odds_ratio > 1))
 
 ```
 
-**Plot Description:**
+**Plot Description:** From the resulting plot, we can see that the obtained estimated OR values vary greatly between cities. From the `r plot_summary$total_cities` cities included in the analysis, we find that `r plot_summary$below_null` have an estimated adjusted odds ratio below the null value of 1 while `r plot_summary$below_null` have it below the null value of 1. For this latter group, we cannot establish statistical significance at the α = 0.05 significance level.
 
-######### PENDING
 
 ## Problem 2: Central Park Weather Data
 
