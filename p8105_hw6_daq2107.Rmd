@@ -249,7 +249,7 @@ central_bootstrap_results =
 
 ```
 
-Now that we got our general results, we need to work on 
+Now that we got our general results, we need to work on extracting our R^2 values
 
 
 
