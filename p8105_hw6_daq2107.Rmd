@@ -40,8 +40,9 @@ names(homicide_data)
 **Description:** An initial inspection shows that the data frame contains _____ variables and _____ observations. 
 
 ###### need to work more on this
+######### PENDING
 
-## Cleaning The Data
+### Cleaning The Data
 
 Now we can create our _city_state_ variable and a binary _homicide_solved_ variable using our old and reliable _mutate()_ function. For _city_state_ we can make use of _str_c()_ function, just like we did in Homework 5, to concatenate the _city_ and _state_ functions into a single string separated by a comma. For _homicide_solved_ we can create a Boolean evaluation within a _as.numeric()_ function to obtain a binary 1 or 0 result, using a similar approach as in lecture ____ In this same _mutate()_ pipe, we can verify that _victim_age_ is numeric using _as.numeric_, and then using a couple of _filter()_ functions to remove the four cities mentioned in the assignment instructions and restrict the _victim_race_ analysis to only Black and White individuals:
 
@@ -79,7 +80,7 @@ head(homicide_cleaned, 5)
 
 ```
 
-## Running a Logistic Regression
+### Baltimore's Logistic Regression
 
 Now that we have created a clean data frame, we can move into running a logistic regression, where we regress the homicide resolved status on the victim's age, sex, and race. To do this, we make use of the _glm()_ function (i.e., general linear model, which accounts for logistic regression since we have a categorical binary outcome). We can save the results of our output to an object, tidy it, and obtain the estimate and confidence intervals (CI) of the odds ratio for homicides solved between male and female victims:
 
@@ -114,9 +115,87 @@ regress_p1_or
 ```
 **Regression Results:** As we can see from the above results, the adjusted odds ratio for male victims compared to female victims is ____. We can interpret this as _____
 
-##### PENDING
+######### PENDING
 
 
+### Logistic Regression in All Cities
+
+Now, we can follow a similar approach as the one above using the _glm()_ function for all of the cities in the data frame. This is an iteration problem, so recalling the content from the _Iteration_ lectures and as seen in the _Linear Models_ lecture, we can use our _nest()_ and _map()_ functions to do this:
+
+```{r regress_all_cities}
+
+nest_lm_all =
+  homicide_cleaned %>% 
+  
+  # Nesting the data by city:
+  nest(data = -city_state) %>% 
+  
+  # Following the lecture notes, we can use 'mutate()' and 'map()' to generate regressions for each city:
+  mutate(
+    models = map(data, \(df) glm(homicide_resolved ~ victim_age + victim_sex + victim_race, 
+                                 data = df, family = binomial())),
+    
+  # We can use 'map()' again to tidy the results, just like we did in the 'Linear Models' lecture:
+    results = map(models, broom::tidy, conf.int = TRUE) # Getting our confidence intervals too
+  ) %>% 
+  
+  # Keeping only the columns that we need:
+  select(-data, -models) %>% 
+  
+  #Unnesting the results:
+  
+  unnest(results) %>% 
+  
+  # Now, because we again want an odds ratio, we need to exponentiate:
+  
+  mutate(odds_ratio = exp(estimate), CI_high = exp(conf.high), CI_low = exp(conf.low)) %>% 
+  
+  # Keeping only the needed variables:
+  select(city_state, odds_ratio, CI_low, CI_high) %>% 
+  
+  
+# We can now look at the results of the regression:
+
+nest_lm_all %>% 
+  knitr::kable(digits = 3)
+  
+
+```
+
+**Regression Results:** As we can see from the above results, the ____
+
+
+### Plotting ORs and CIs
+
+To create our plot, we first need to organize the cities based on their estimated OR. We can use our _fct_reorder()_ variable for this. Then, we can directly use ggplot to create a bar plot just like in the _Linear Models_ lecture. Moreover, Stack Overflow shows a good example of how to add bars detailing the confidence interval for each regression into our plot: https://stackoverflow.com/questions/58190520/confidence-interval-error-bars-for-ggplot
+
+
+```{r plotting_or}
+
+all_cities_plot =
+  nest_lm_all %>% 
+  mutate(city_state = fct_reorder(city_state, odds_ratio)) %>% 
+  ggplot(aes(x = city_state, y = odds_ratio)) +
+  geom_point() +
+  geom_errorbar(ymin = CI_low, ymax = CI_high, color = "red") + 
+  
+  # Flipping the coordinates to better visualize the plot:
+  
+  coord_flip() +
+  theme_minimal() + #Making things more aesthetic
+  theme(plot.title = element_text(hjust = 0.5), # Centering my title
+        plot.subtitle = element_text(hjust = 0.5)) + # Centering my subtitle
+  labs(title = "Adjusted Odds Ratio of Homicide Resolution Across Multiple Cities", 
+       subtitle = "Odds Ratio Compares Male vs. Female Victims",
+       x = "City",
+       y = "Adjusted Odds Ratio")
+  
+
+```
+
+**Plot Description:**
+
+######### PENDING
 
 
 
