@@ -239,9 +239,9 @@ plot_summary =
 
 ## Problem 2: Central Park Weather Data
 
-For this problem, we will make use of the Central Park weather data frame imported from our _P8105 Datasets_ course package. Given the irregular distribution of our max temperature (_tmax_), minimum temperature (_tmin_), and precipitation (_prcp_) variables, we can make use of Bootstrapping method to produce estimates of ____.
+For this problem, we will make use of the Central Park weather data frame imported from our _P8105 Datasets_ course package. Given that we want to generate a distribution of two statistics that are calculated from our regression model, we can make use of the _bootstrapping_ method to produce estimates of both the \(R^2\) coefficient, and the ratio of our regression coefficients (\(\hat{\beta}_1/\hat{\beta}_2\)).
 
-We can follow a similar approach as the one utilized during our _Bootstrapping_ lecture:
+Per the instructions, we will make use of the max temperature (_tmax_) as our chosen ouutcome and then the minimum temperature (_tmin_) and precipitation (_prcp_) variables as the predictors of our model. We can follow a similar approach as the one utilized during our _Bootstrapping_ lecture:
 
 ```{r strapping_the_boots}
 
@@ -258,7 +258,7 @@ head(weather_df, 5)
 
 central_park_weather =
   weather_df %>% 
-  filter(name == "CentralPark_NY") %>% 
+  filter(name == "CentralPark_NY") %>%
   drop_na(tmax, tmin, prcp) %>% # Dropping NA values like in Bootstrapping lecture
   select(tmax, tmin, prcp) #Selecting only the variables we need, per lecture notes
 
@@ -280,11 +280,10 @@ centralp_bootstrap_results =
   central_park_bootstraps %>% 
   mutate(
     #We run our regression for each sample and obtaining results and general summary:
-    models = map(strap_sample, \(df) lm(tmax ~ tmin + prcp, data = df) ),
+    models = map(strap, \(df) lm(tmax ~ tmin + prcp, data = df) ),
     results = map(models, broom::tidy), # this helps with getting ratio of coefficients
     summary = map(models, broom::glance)) %>% # this helps with extracting the r-squared
-  select(-strap_sample, -models) %>% 
-  unnest(results)
+  select(-strap, -models)
 
 # Let's look at the resulting data frame:
 
@@ -292,7 +291,9 @@ head(centralp_bootstrap_results, 5)
 
 ```
 
-Now that we got our general results, we need to work on extracting our R^2 values and also obtaining the ratio of our coefficients. To do this, we can .....
+**Description:** Our initial weather data frame has `r nrow(weather_df)` observations and `r ncol(weather_df)` variables. After filtering for Central Park weather stations only, and dropping missing values from our variables of interest, we were left with `r nrow(central_park_weather)` observations and `r ncol(central_park_weather)` variables.
+
+After generating the 5000 bootstrap samples, a regression is ran for each of our samples, and now we can go ahead and work on extracting our \(R^2\) values and also obtaining the ratio of our coefficients. To do this, we can make use of the two list columns that we generated above, where _summary_ is the variable that contains the statistic for the whole model, while the _results_ variable contains the individual regression coefficients we use for our ratio:
 
 ```{r extracting_r2}
 
@@ -310,7 +311,7 @@ coeff_ratio_values =
   centralp_bootstrap_results %>% 
   select(.id, results) %>% # Using the 'results' variable we generated above
   unnest(results) %>% 
-  select(estimate, .id, coeff) %>% 
+  select(estimate, .id, term) %>% #'term' variable created by broom::tidy
   
   # Now, just like we did in our 'Linear Models' lecture, we can make use of 'pivot_wider()'
   # to separate each estimate in a different column:
@@ -320,9 +321,10 @@ coeff_ratio_values =
   # We can now just simply calculate our estimate ratio by dividing the minimum temperature and the precipitation
   # terms:
   
-  mutate(ratio = tmin/prcp)
+  mutate(ratio = tmin/prcp) %>% 
+  select(.id, ratio)
 
-# Let us know visualize both our r-squared and our ratio values:
+# Let us now visualize both our r-squared and our ratio values:
 
 head(r2_values, 5)
 
@@ -339,10 +341,9 @@ head(all_results_p2, 5)
 
 # It worked! :)
 
-
 ```
 
-For the visualization of our results, we can follow the example covered during the _Bootstrapping_ lecture and make use of _geom_density()_ to check the distribution of the estimates while adding lines corresponding to the 2.5% and 97.5% quantiles (a.k.a, our 95% confidence intervals). We can follow the example in the _Cross Validation_ lecture where we used _pivot_longer()_ as well as the reference in our _Bootstrapping_ lecture where we summarize for the CI:
+For the visualization of our results, we can follow the example covered during the _Bootstrapping_ lecture and make use of _geom_density()_ to check the distribution of the estimates while adding lines corresponding to the 2.5% and 97.5% percentiles of the bootstrap distribution (a.k.a, our 95% confidence intervals). To make sure that the confidence intervals for both statistics are obtained within the same pipe, we can follow the example in the _Cross Validation_ lecture where we used _pivot_longer()_ as well as the reference in our _Bootstrapping_ lecture where we used _summarize()_ and _quantile()_ for the CI:
 
 ```{r plotting_estimates}
 
@@ -350,6 +351,11 @@ For the visualization of our results, we can follow the example covered during t
 
 boot_ci =
   all_results_p2 %>% 
+  
+  # Selecting our variables of interest:
+  select(ratio, r.squared) %>% 
+  
+  # Now following the pivot_longer example:
   pivot_longer(
     everything(),
     names_to = "statistic",
@@ -360,7 +366,19 @@ boot_ci =
     ci_lower = quantile(estimate, 0.025),
     ci_upper = quantile(estimate, 0.975))
 
-# We can now work on our density plot for our results:
+# Let's check the confidence intervals:
+
+boot_ci %>% 
+  knitr::kable(digits=3)
+
+```
+
+Now that we have generated the results for the 
+
+
+```{r r2_plot}
+
+# We can now work on our density plot for our results. We can add 
 
 estimate_plot =
   all_results_p2 %>% 
@@ -378,6 +396,10 @@ estimate_plot
 
 
 ```
+
+
+
+
 
 
 **Plot Description:** From the generated plot, we can observe that___
@@ -417,13 +439,10 @@ birthweight_cleaned =
   ) %>% 
   drop.na()
 
-############ just drop all the missing data???
-
   
 # Examining our cleaned data:
 
 head(birthweight_cleaned, 5)
-
 
 ```
 
@@ -432,6 +451,11 @@ head(birthweight_cleaned, 5)
 For my proposed regression model, I want to look at the relationship between smoking during pregnancy and a child's birth weight. We know that smoking while pregnant is bad, but it would be illustrative to quantify this association. 
 
 As for my hypothesis, I propose that, as the number of cigarettes a pregnant woman smokes per day increases, the child's birth weight will decrease. There are many factors, of course, that affect a child's birthweight, so I want to include in my regression model some of the most common ones, such as pre-pregnancy BMI, the mother's age, gestational age, and the baby's sex. I also decided to include the family income and the mother's race, so that, along with age, the model accounts for both sociodemographic characteristics and variables related to pregnancy.
+
+
+########## MENTION IF THERE IS AN EXPLANATORY ANALYSIS THAT YOU DID IN ORDER TO BUILD THIS MODEL
+
+
 
 It is important to note that this model is not trying to establish causality whatsoever, simply looking at associations to satisfy curiosity:
 
@@ -523,8 +547,7 @@ head(cv_birthweight, 5)
 
 ```
 
-########### do we need an extra plot here????
-
+########### do we need an extra plot here???? YES, REPLOT AND COMPARE BOTH FIGURES
 
 
 
