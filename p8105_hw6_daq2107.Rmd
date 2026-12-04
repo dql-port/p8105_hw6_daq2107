@@ -57,7 +57,7 @@ homicide_cleaned =
     #and 'state' variables and concatenating the string values and separating with a comma:
     city_state = str_c(city, ", ", state),
     
-    # Creating a binary variable detailing if the homicide was solved our not. We can use similar 
+    # Creating a binary variable detailing if the homicide was solved or not. We can use similar 
     #code as the one from lecture on Linear Models:
     homicide_resolved = as.numeric(disposition == "Closed by arrest"),
     
@@ -110,7 +110,8 @@ regress_p1_or =
   regress_p1 %>% 
   broom::tidy(conf.int = TRUE) %>% #Need to specify this so we are able to obtain CI bounds
   
-  #Recall that that glm gives estimate and confidence interval bounds in log, so for the odds ratio we need to exponentiate:
+  # Recall that glm gives estimate and confidence interval bounds in log, 
+  # so for the odds ratio we need to exponentiate:
   mutate(odds_ratio = exp(estimate), CI_high = exp(conf.high), CI_low = exp(conf.low))
 
 # Let's now look at the tidied results of the regression:
@@ -128,7 +129,7 @@ regress_p1_or %>%
 
 
 ```
-**Regression Results:** As we can see from the above results, the adjusted odds ratio for homicide resolution for male victims compared to female victims is `r round(regress_p1_or$odds_ratio, 2)`, with a 95% confidence interval of (`r round(regress_p1_or$CI_low, 2)`,`r round(regress_p1_or$CI_high, 2)`). We can interpret this as, when we hold the victim's age and race constant, the odds of a homicide being resolved in Baltimore is approximately `r round((1 - regress_p1_or$odds_ratio)*100, 2)`% lower for male victims compared to female victims. As we can see, the null value of 1 is not contained withing the 95% CI, and we can say that we have sufficient evidence to determine the association is statistically significant at the α = 0.05 significance level.
+**Regression Results:** As we can see from the above results, the adjusted odds ratio for homicide resolution for male victims compared to female victims is `r round(regress_p1_or$odds_ratio, 2)`, with a 95% confidence interval of (`r round(regress_p1_or$CI_low, 2)`,`r round(regress_p1_or$CI_high, 2)`). We can interpret this as, when we hold the victim's age and race constant, the odds of a homicide being resolved in Baltimore is approximately `r round((1 - regress_p1_or$odds_ratio)*100, 2)`% lower for male victims compared to female victims. As we can see, the null value of 1 is not contained within the 95% CI, and we can say that we have sufficient evidence to determine the association is statistically significant at the α = 0.05 significance level.
 
 
 ### Logistic Regression in All Cities
@@ -184,7 +185,7 @@ nest_lm_all %>%
 To create our plot, we first need to organize the cities based on their estimated OR. We can use our _fct_reorder()_ function for this (like in the _Strings and Factors_ lecture). Then, we can directly use ggplot to create a plot with each point representing a different odds ratio. Moreover, Stack Overflow shows a good example of how to add error bars, which come from the confidence interval values we just calculated for each city's regression into our plot: https://stackoverflow.com/questions/58190520/confidence-interval-error-bars-for-ggplot
 
 
-```{r plotting_or}
+```{r plotting_or, fig.height=10, fig.width=9}
 
 all_cities_plot =
   nest_lm_all %>% 
@@ -196,7 +197,8 @@ all_cities_plot =
   # Adding CI bars per the StackOverflow example:
   geom_errorbar(aes(ymin = CI_low, ymax = CI_high), color = "red") + 
   
-  #Adding a line corersponding to the null value, for quick visualization of statistical significance to see if it falls within the CI:
+  # Adding a line corresponding to the null value, for quick visualization of statistical
+  # significance to see if it falls within the CI:
   
   geom_hline(yintercept = 1) +
   
@@ -227,9 +229,6 @@ plot_summary =
 
 ```
 
-###### double check that the names are readable once knitted
-
-
 **Plot Description:** From the resulting plot, we can see that the obtained estimated OR values vary greatly between cities. From the `r plot_summary%>%pull(total_cities)` cities included in the analysis, we find that `r plot_summary %>% pull(below_null)` have an estimated adjusted odds ratio below the null value of 1 while `r plot_summary%>%pull(above_null)` have it above the null value of 1. When looking at the 95% confidence interval, we see that `r plot_summary%>%pull(includes_null)` cities include the null value of 1 in their CI, and thus are not statistically significant at the α = 0.05 level of significance.
 
 
@@ -237,7 +236,7 @@ plot_summary =
 
 For this problem, we will make use of the Central Park weather data frame imported from our _P8105 Datasets_ course package. Given that we want to generate a distribution of two statistics that are calculated from our regression model, we can make use of the _bootstrapping_ method to produce estimates of both the \(R^2\) coefficient, and the ratio of our regression coefficients (\(\hat{\beta}_1/\hat{\beta}_2\)).
 
-Per the instructions, we will make use of the max temperature (_tmax_) as our chosen ouutcome and then the minimum temperature (_tmin_) and precipitation (_prcp_) variables as the predictors of our model. We can follow a similar approach as the one utilized during our _Bootstrapping_ lecture:
+Per the instructions, we will make use of the max temperature (_tmax_) as our chosen outcome and then the minimum temperature (_tmin_) and precipitation (_prcp_) variables as the predictors of our model. We can follow a similar approach to the one utilized during our _Bootstrapping_ lecture:
 
 ```{r strapping_the_boots}
 
@@ -250,14 +249,17 @@ data("weather_df")
 
 head(weather_df, 5)
 
-# Now, the problem directly specifies we need the data for Central Park, so we need to filter by the weather station's name so it is only central park:
+# Creating the data frame
 
 central_park_weather =
   weather_df %>% 
   
-  # I originally had thought that I needed to filter by Central Park name given the way the assignment instructions were written, but then after speaking during office hours TA, I realized that the filtering was the culprit of getting a weird distribution, so I removed it
-  
+  # I originally had thought that I needed to filter by Central Park name given the way 
+  # the assignment instructions were written, but then after speaking during office hours
+  # TA, I realized that the filtering was the culprit of getting a weird distribution, 
+  # so I removed it:
   #filter(name == "CentralPark_NY") %>%
+  
   drop_na(tmax, tmin, prcp) %>% # Dropping NA values like in Bootstrapping lecture
   select(tmax, tmin, prcp) #Selecting only the variables we need, per lecture notes
 
@@ -267,13 +269,14 @@ set.seed(1) # Setting the seed to make sure the lovely TA Team is able to reprod
 
 central_park_bootstraps =
   central_park_weather %>% 
-  modelr::bootstrap(n = 5000)  # running our 5000 boot straps
+  modelr::bootstrap(n = 5000)  # running our 5000 bootstraps
 
 # Examining our results:
 
 head(central_park_bootstraps, 5)
 
-# Now we can analyze the boot strap samples in a similar fashion like we did in our 'Bootstrapping' lecture:
+# Now we can analyze the bootstrap samples in a similar fashion like we did in our
+# 'Bootstrapping' lecture:
 
 centralp_bootstrap_results =
   central_park_bootstraps %>% 
@@ -290,9 +293,9 @@ head(centralp_bootstrap_results, 5)
 
 ```
 
-**Description:** Our initial weather data frame has `r nrow(weather_df)` observations and `r ncol(weather_df)` variables. After filtering for Central Park weather stations only, and dropping missing values from our variables of interest, we were left with `r nrow(central_park_weather)` observations and `r ncol(central_park_weather)` variables.
+**Description:** Our initial weather data frame has `r nrow(weather_df)` observations and `r ncol(weather_df)` variables. Following the clarification provided during the TA's office hours about using the entire _weather_df_ data frame, I dropped missing values from our variables of interest, and was left with `r nrow(central_park_weather)` observations and `r ncol(central_park_weather)` variables.
 
-After generating the 5000 bootstrap samples, a regression is ran for each of our samples, and now we can go ahead and work on extracting our \(R^2\) values and also obtaining the ratio of our coefficients. To do this, we can make use of the two list columns that we generated above, where _summary_ is the variable that contains the statistic for the whole model, while the _results_ variable contains the individual regression coefficients we use for our ratio:
+After generating the 5000 bootstrap samples, a regression is run for each of our samples, and now we can go ahead and work on extracting our \(R^2\) values and also obtaining the ratio of our coefficients. To do this, we can make use of the two list columns that we generated above, where _summary_ is the variable that contains the statistic for the whole model, while the _results_ variable contains the individual regression coefficients we use for our ratio:
 
 ```{r extracting_r2}
 
@@ -315,8 +318,8 @@ coeff_ratio_values =
   
   pivot_wider(names_from = term, values_from = estimate) %>% 
   
-  # We can now just simply calculate our estimate ratio by dividing the minimum temperature and the precipitation
-  # terms:
+  # We can now just simply calculate our estimate ratio by dividing the minimum 
+  # temperature and the precipitation terms:
   
   mutate(ratio = tmin/prcp)
 
@@ -329,14 +332,6 @@ head(r2_values, 5)
 
 head(coeff_ratio_values, 5)
 
-# It worked! We can now simply use a left join like we have done in the past to have both in the same data frame:
-
-all_results_p2 =
-  left_join(r2_values, coeff_ratio_values)
-
-# Let's verify:
-
-head(all_results_p2, 5)
 
 # It worked! :)
 
@@ -347,6 +342,9 @@ For the visualization of our results, we can follow the example covered during t
 ```{r plotting_estimates}
 
 # First, let us calculate our 95% confidence interval values:
+
+all_results_p2 =
+  left_join(r2_values, coeff_ratio_values, by = ".id")
 
 boot_ci =
   all_results_p2 %>% 
@@ -376,12 +374,13 @@ Now that we have generated the results for the confidence intervals, we can go a
 
 ```{r r2_and_ratio_plots}
 
-# We can now work on the density plot for our results. I also added lines to include the confidence intervals that we just calculated above as vertical lines.
+# We can now work on the density plot for our results. I also added lines to 
+# include the confidence intervals that we just calculated above as vertical lines.
 
 # Starting with the results for R-squared:
 
 r2_estimate_plot =
-  all_results_p2 %>% 
+  r2_values %>% 
   ggplot(aes(x = r.squared)) +
   geom_density() +
   
@@ -393,7 +392,7 @@ r2_estimate_plot =
   geom_vline(data = boot_ci %>% filter(statistic == "r.squared"),
              aes(xintercept = ci_upper), color = "red") +
   theme_minimal() + # aesthetically pleasing
-  theme(plot.title = element_text(hjust = 0.05)) + # Centering my title
+  theme(plot.title = element_text(hjust = 0.5)) + # Centering my title
   labs(title = "Bootstrapped R-Squared Estimate Distribution",
        x = "R-Squared Estimates",
        y = "Density")
@@ -414,8 +413,8 @@ coeff_estimate_plot =
   geom_vline(data = boot_ci %>% filter(statistic == "ratio"),
              aes(xintercept = ci_upper), color = "red") +
   theme_minimal() + # aesthetically pleasing
-  theme(plot.title = element_text(hjust = 0.05)) + # Centering my title
-  labs(title = "Bootstrapped Cofficient Ratio Estimate Distribution",
+  theme(plot.title = element_text(hjust = 0.5)) + # Centering my title
+  labs(title = "Bootstrapped Coefficient Ratio Estimate Distribution",
        x = "Coefficient Ratio (β̂1/β̂2) Estimates",
        y = "Density")
 
@@ -427,50 +426,14 @@ coeff_estimate_plot
 
 ```
 
-From this output, we can see that the coefficient ratio distribution has some extreme values, which I think arise if the coefficient on precipitation (our denominator), is very close to zero. Below I provide I modified version of the distribution plot only zooming in to the middle 98%, to remove the 1st and 99th percentiles where the extreme values may lie:
+**Plots Description:** From the generated plots, we can see some interesting results. The first plot on the distribution of bootstrapped R-squared estimates shows a somewhat bell-shaped curve with a slight skewness to the left. Most of the estimates are found around a median R-squared value of `r r2_values%>%pull(r.squared)%>%median()%>%round(3)`. Moreover, we see with the red lines that the 95% CI is concentrated between `r boot_ci%>%filter(statistic=="r.squared")%>%pull(ci_lower)%>%round(3)` to `r boot_ci%>%filter(statistic=="r.squared")%>%pull(ci_upper)%>%round(3)`.
 
-```{r coeff_plot_fixed}
+For the case of the bootstrapped coefficient ratios, we see a somewhat different distribution. This distribution is notoriously more left-skewed, with a peak around -160. Moreover, the 95% CI is less narrow compared to the r-squared distribution. Here it ranges from `r boot_ci%>%filter(statistic=="ratio")%>%pull(ci_lower)%>%round(2)` to `r boot_ci%>%filter(statistic=="ratio")%>%pull(ci_upper)%>%round(2)`.
 
-coeff_plot_fixed =
-  all_results_p2 %>% 
-  ggplot(aes(x = ratio)) +
-  geom_density() +
-  
-  # Adding the confidence interval lines for lower bound:
-  geom_vline(data = boot_ci %>% filter(statistic == "ratio"),
-             aes(xintercept = ci_lower), color = "red") +
-  
-  # Adding the confidence interval lines for upper bound:
-  geom_vline(data = boot_ci %>% filter(statistic == "ratio"),
-             aes(xintercept = ci_upper), color = "red") +
-  
-  # New sectiono using the 'coord_cartesion()' function we covered in the 'Plotly' lecture to zoom in:
-  
-  coord_cartesian(xlim = all_results_p2 %>% pull(ratio) %>% quantile(c(0.01,0.99))) +
-  
-  theme_minimal() + # aesthetically pleasing
-  theme(plot.title = element_text(hjust = 0.05),  # Centering my title
-        plot.subtitle = element_text(hjust = 0.05)) + # Centering my subtitle
-  labs(title = "Bootstrapped Cofficient Ratio Estimate Distribution",
-       subtitle = "Zoomed in to Middle 98%",
-       x = "Coefficient Ratio (β̂1/β̂2) Estimates",
-       y = "Density")
-
-# Now let's look at the fixed plot:
-
-coeff_plot_fixed
-
-```
-
-###### MODIFY DESCRIPTION BASED ON WHAT GUSTAVO SAYS
+It is interesting to see that, despite coming from the same bootstrapping exercise, our statistics are skewed differently, but considering that one is a ratio and thus more sensitive to extreme values of β-precipitation, this is very sensical.
 
 
-**Plots Description:** From the generated plots, we can see some interesting results. The first plot on the distribution of bootstrapped R-squared estimates shows a somewhat bell-shaped curve with a slight skewness to the left. Most of the estimates are found around an R-squared value between 0.938 and 0.947. Moreover, we see with the lines from our 95% confidence intervals that a small portion of both ends of the distribution (i.e., tails) around 0.938 and 0.947 (from visual inspection).
-
-This is not the case for the distribution of bootstrapped coefficient rations, where, after zooming in to the middle 98% of the distribution to disregard (but not delete) the extreme values, we see a pyramidal distribution with a distinct peak around ratio 2200. Moreover, a significant portion of the estimates are found outside the bounds of the 95% confidence interval, which, along with the peculiar form of the distribution, I found particularly interesting.
-
-
-## Problem 3: Determinants of Children's Birthweigt
+## Problem 3: Determinants of Children's Birthweight
 
 For this problem, we are looking at the relationship between different determinants and a child's birth weight. The dataset provided by our dear Prof. Goldsmith consists of approximately 4000 children and includes variables related to the baby's anatomy--such as their sex, head circumference, and body length--as well as sociodemographic variables like family income and their parents' race, and other characteristics of the mother, such as height, number of previous births, BMI, etc.
 
@@ -485,7 +448,11 @@ birthweight_cleaned =
            na = c("","NA", ".")) %>%  # We use this to make sure R understands these patterns as NA
   janitor::clean_names() %>%  # Cleaning names using the janitor package
   
-# From the initial check on the data types of each variable, those corresponding to the father and mother's race, the  presence of malformations, and the baby's sex, should be transformed from a numeric variable into a factor. Here I am following the exact same procedure as the one done in the 'Statistical Learning' lecture:
+# From the initial check on the data types of each variable, those corresponding to 
+# the father and mother's race, the  presence of malformations, and the baby's sex, 
+# should be transformed from a numeric variable into a factor. Here I am following the
+# exact same procedure as the one done in the 'Statistical Learning' lecture:
+  
   mutate(
     babysex = 
         case_match(babysex,
@@ -530,7 +497,7 @@ head(birthweight_cleaned, 5)
 
 ### Proposed Regression Model
 
-For my proposed regression model, I want to look at the relationship between smoking during pregnancy and a child's birth weight. We been told _ad nauseum_ that smoking while pregnant is bad since it can affect fetal development, but it would be illustrative to quantify this association (or at least it is interesting to me).
+For my proposed regression model, I want to look at the relationship between smoking during pregnancy and a child's birth weight. We have been told _ad nauseam_ that smoking while pregnant is bad since it can affect fetal development, but it would be illustrative to quantify this association (or at least it is interesting to me).
 
 As for my hypothesis, I propose that, as the number of cigarettes a pregnant woman smokes per day increases, the child's birth weight will decrease. There are many factors, of course, that affect a child's birthweight, so I want to include in my regression model some of the most common ones, such as pre-pregnancy BMI, the mother's age, gestational age, and the baby's sex. I also decided to include family income and the mother's race, so that, along with age, the model accounts for both sociodemographic characteristics and variables related to pregnancy.
 
@@ -594,7 +561,9 @@ birthweight_regression_summary %>%
 
 ```
 
-**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r round(100*(birthweight_regression_summary%>%pull(r.squared)), 2)`% of the variability in birthweight is explained by my proposed regression model. I would say that is relatively low, which I am surprised about. Overall, however, the model seems decent and reasonable :) (in my exprience as a little scientist).
+**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r round(100*(birthweight_regression_summary%>%pull(r.squared)), 2)`% of the variability in birthweight is explained by my proposed regression model. Moreover, the coefficient for the _smoken_ variable was `r birthweight_regression_results%>%filter(term=="smoken")%>%pull(estimate)%>%round(2)` grams.
+
+I would say that is relatively low, which I am surprised about. Overall, however, the model seems decent and reasonable :) (in my experience as a little scientist).
 
 
 ### Plotting Proposed Regression
@@ -619,7 +588,7 @@ birthweight_cleaned %>%
 
 ```
 
-**Plot Description:** From the output plot, we can see that most residuals are centered around zero. While it may seem like there is potentially an increasing trend with smaller fitted birthweight values, there is truly not a clear increasing nor decreasing trend. This is not a bad thing! This random scattering of the residuals around zero means that we captured the data's signal instead of just noise. However, for smaller fitted values, the spread is much more scattered.
+**Plot Description:** From the output plot, we can see that most residuals are centered around zero. While it may seem like there is potentially a pattern at smaller fitted birthweight values, there is truly not a clear overall increasing nor decreasing trend. This is not a bad thing! This random scattering of the residuals around zero means that we captured the data's signal instead of just noise. However, for smaller fitted values, the spread is much more scattered.
 
 
 ### Cross-Validation
@@ -629,9 +598,9 @@ Now that we have built the proposed model, we can compare it to two others:
 1. One using length at birth and gestational age as predictors (main effects only)
 2. One using head circumference, length, sex, and all interactions (including the three-way interaction) between these
 
-To do this, we can follow the steps taken in the _Cross Validation_ lecture when we compared predicted performance to other models. Therefore, we can make use of our _crossv_mc()_ function to preform the training and testing split many times. Then, we can make use of the _map()_ function to fit the candidate models and assess prediction accuracy with the testing data. This process, like covered in lecture, makes use of the root mean squared error (i.e., RMSE), which is lower for models that are better at prediction:
+To do this, we can follow the steps taken in the _Cross Validation_ lecture when we compared predictive performance to other models. Therefore, we can make use of our _crossv_mc()_ function to perform the training and testing split many times. Then, we can make use of the _map()_ function to fit the candidate models and assess prediction accuracy with the testing data. This process, like covered in lecture, makes use of the root mean squared error (i.e., RMSE), which is lower for models that are better at prediction:
 
-```{r cross_validating}
+```{r cross_validating, fig.height=9, fig.width=10}
 
 # Setting our seed for reproducibility:
 
@@ -651,7 +620,8 @@ cv_birthweight =
                                            fincome + mrace, data = df)),
     length_mod = map(train, \(df) lm(bwt ~ blength + gaweeks, data = df)),
     
-    # Recall from 'Linear Models' lecture that using * automatically includes both main and interaction effects:
+    # Recall from 'Linear Models' lecture that using * automatically includes both 
+    # main and interaction effects:
     head_mod = map(train, \(df) lm(bwt ~ bhead * blength * babysex, data = df))
   ) %>% 
   # Obtaining the corresponding RMSEs for the testing data:
@@ -699,9 +669,9 @@ cv_birthweight_plot
 
 ```
 
-**Comparison Interpretation:** As a reminder, when the RMSE is low, the regression model is better at explaining the variability of the outcome variable. Therefore, as we can see from the resulting violin plot, my proposed model, while _reasonable_ (in my opinion), it does a poorer job at explaining the variability of birthweight in comparison to the two proposed models by the Professor.
+**Comparison Interpretation:** As a reminder, when the RMSE is low, the regression model is better at predicting the outcome variable in the testing data. Therefore, as we can see from the resulting violin plot, my proposed model, while _reasonable_ (in my opinion), it does a poorer job at predicting birthweight in comparison to the two proposed models specifiedby the Professor.
 
-The second model, labeled _Head Model_ (containing head circumference, length at birth, sex, and corresponding interaction terms), had the lowers RMSE, which means that the model holds consistent predictive power for birthweight across the 100 testing and training rounds. The _Length Model_ (which includes length at birth and gestation weeks), had higher RMSE than the Head Model but less than my proposed model. These results make sense since these models mainly focus on anatomical traits rather than highly variable pregancy-related and sociodemographic variables like that ones I included in my model.
+The second model, labeled _Head Model_ (containing head circumference, length at birth, sex, and corresponding interaction terms), had the lowest RMSE, which means that the model holds consistent predictive power for birthweight across the 100 testing and training iterations. The _Length Model_ (which includes length at birth and gestation weeks), had a higher RMSE than the Head Model but lower RMSE than my proposed model. These results make sense since these models mainly focus on anatomical traits rather than highly variable pregnancy-related and sociodemographic variables like the ones I included in my model.
 
 
 ## The End :) Have a wonderful day!
