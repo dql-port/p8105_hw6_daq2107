@@ -84,7 +84,7 @@ head(homicide_cleaned, 5)
 
 ```
 
-**Description:** After cleaning the data, we are left with a data frame containing `r nrow(homicide_cleaned)` observations from `r n_distinct(homicide_cleaned$city_state)` different cities.
+**Description:** After cleaning the data, we are left with a data frame containing `r nrow(homicide_cleaned)` observations from `r homicide_cleaned%>%pull(city_state)%>%n_distinct()` different cities.
 
 ### Baltimore's Logistic Regression
 
@@ -122,14 +122,17 @@ regress_p1_or
 # confidence intervals exclusively for the Male category so we can compare to women,
 # the base category:
 
+baltimore_male =
 regress_p1_or %>% 
   filter(term == "victim_sexMale") %>% 
-  select(term, odds_ratio, CI_low, CI_high) %>% 
+  select(term, odds_ratio, CI_low, CI_high)
+
+baltimore_male %>%
   knitr::kable(digits=3)
 
 
 ```
-**Regression Results:** As we can see from the above results, the adjusted odds ratio for homicide resolution for male victims compared to female victims is `r round(regress_p1_or$odds_ratio, 2)`, with a 95% confidence interval of (`r round(regress_p1_or$CI_low, 2)`,`r round(regress_p1_or$CI_high, 2)`). We can interpret this as, when we hold the victim's age and race constant, the odds of a homicide being resolved in Baltimore is approximately `r round((1 - regress_p1_or$odds_ratio)*100, 2)`% lower for male victims compared to female victims. As we can see, the null value of 1 is not contained within the 95% CI, and we can say that we have sufficient evidence to determine the association is statistically significant at the α = 0.05 significance level.
+**Regression Results:** As we can see from the above results, the adjusted odds ratio for homicide resolution for male victims compared to female victims is `r baltimore_male%>%pull(odds_ratio)%>%round(2)`, with a 95% confidence interval of (`r baltimore_male%>%pull(CI_low)%>%round(2)`, `r baltimore_male%>%pull(CI_high)%>%round(2)`). We can interpret this as, when we hold the victim's age and race constant, the odds of a homicide being resolved in Baltimore is approximately `r round((1 - (baltimore_male%>%pull(odds_ratio)))*100, 2)`% lower for male victims compared to female victims. As we can see, the null value of 1 is not contained within the 95% CI, and we can say that we have sufficient evidence to determine the association is statistically significant at the α = 0.05 significance level.
 
 
 ### Logistic Regression in All Cities
@@ -177,7 +180,7 @@ nest_lm_all %>%
   
 ```
 
-**Regression Results:** As we can see from the above results, we extracted the adjusted odds ratio of homicide being resolved for male victims compared to female victims (and their corresponding 95% CI) for all cities, holding victim's race and age constant, with `r nrow(nest_lm_all)` different estimates. From all these cities, the median adjusted odds ratio is `r round(median(nest_lm_all$odds_ratio), 2)`.
+**Regression Results:** As we can see from the above results, we extracted the adjusted odds ratio of homicide being resolved for male victims compared to female victims (and their corresponding 95% CI) for all cities, holding victim's race and age constant, with `r nrow(nest_lm_all)` different estimates. From all these cities, the median adjusted odds ratio is `r nest_lm_all%>%pull(odds_ratio)%>%median()%>%round(2)`.
 
 
 ### Plotting ORs and CIs
@@ -426,11 +429,11 @@ coeff_estimate_plot
 
 ```
 
-**Plots Description:** From the generated plots, we can see some interesting results. The first plot on the distribution of bootstrapped R-squared estimates shows a somewhat bell-shaped curve with a slight skewness to the left. Most of the estimates are found around a median R-squared value of `r r2_values%>%pull(r.squared)%>%median()%>%round(3)`. Moreover, we see with the red lines that the 95% CI is concentrated between `r boot_ci%>%filter(statistic=="r.squared")%>%pull(ci_lower)%>%round(3)` to `r boot_ci%>%filter(statistic=="r.squared")%>%pull(ci_upper)%>%round(3)`.
+**Plots Description:** From the generated plots, we can see some interesting results. The first plot on the distribution of bootstrapped R-squared estimates shows a somewhat bell-shaped curve with a slight skewness to the left. Most of the estimates are found around a median R-squared value of `r r2_values%>%pull(r.squared)%>%median()%>%round(3)`. Moreover, we see with the red lines that the 95% CI ranges between `r boot_ci%>%filter(statistic=="r.squared")%>%pull(ci_lower)%>%round(3)` to `r boot_ci%>%filter(statistic=="r.squared")%>%pull(ci_upper)%>%round(3)`.
 
 For the case of the bootstrapped coefficient ratios, we see a somewhat different distribution. This distribution is notoriously more left-skewed, with a peak around -160. Moreover, the 95% CI is less narrow compared to the r-squared distribution. Here it ranges from `r boot_ci%>%filter(statistic=="ratio")%>%pull(ci_lower)%>%round(2)` to `r boot_ci%>%filter(statistic=="ratio")%>%pull(ci_upper)%>%round(2)`.
 
-It is interesting to see that, despite coming from the same bootstrapping exercise, our statistics are skewed differently, but considering that one is a ratio and thus more sensitive to extreme values of β-precipitation, this is very sensical.
+It is interesting to see that, despite coming from the same bootstrapping exercise, our statistics are skewed differently, but considering that one is a ratio and thus more sensitive to  β-precipitation values close to zero, this is very sensical.
 
 
 ## Problem 3: Determinants of Children's Birthweight
@@ -439,7 +442,7 @@ For this problem, we are looking at the relationship between different determina
 
 ### Loading and Cleaning Data
 
-As always, let us first and foremost load and clean the data. Per the assignment instructions, we need to make sure that the numeric variables that actually represent categorical data are converted into factors. We also check and drop missing values:
+As always, let us first and foremost load and clean the data. Per the assignment instructions, we need to make sure that the numeric variables that actually represent categorical data are converted into factors. We also check for missing values:
 
 ```{r loading_baby_data}
 
@@ -528,9 +531,9 @@ smoking_eda %>%
 
 ```
 
-This is very interesting! We can see that, between smoking statuses, there is not as drastic of a difference in birthweight, with means of `r smoking_eda%>%filter(smoking_status=="Smoker")%>%pull(mean_bwt)%>%round(2)` grams for smokers and `r smoking_eda%>%filter(smoking_status=="Non-smoker")%>%pull(mean_bwt)%>%round(2)` grams for non-smokers. As for the median, we see that it was `r smoking_eda%>%filter(smoking_status=="Smoker")%>%pull(median_bwt)%>%round(2)` grams for smokers and `r smoking_eda%>%filter(smoking_status=="Non-smoker")%>%pull(median_bwt)%>%round(2)` grams for non-smokers.
+This is very interesting! We can see that, between smoking statuses, there is not as drastic of a difference in birthweight, with means of `r smoking_eda%>%filter(smoking_status=="Smoker")%>%pull(mean_bwt)%>%round(2)` grams for children of smokers and `r smoking_eda%>%filter(smoking_status=="Non-smoker")%>%pull(mean_bwt)%>%round(2)` grams for children of non-smokers. As for the median, we see that it was `r smoking_eda%>%filter(smoking_status=="Smoker")%>%pull(median_bwt)%>%round(2)` grams for children of smokers and `r smoking_eda%>%filter(smoking_status=="Non-smoker")%>%pull(median_bwt)%>%round(2)` grams for children of non-smokers.
 
-This unexpected invariability motivates me even more to look at regression and seems like my proposal is reasonable. It is important to note, however, that this model is not trying to establish causality whatsoever.
+This unexpected small variability motivates me even more to look at regression to see how the association changes when accounting for other variables. It seems like my proposal is reasonable. It is important to note, however, that this model is not trying to establish causality whatsoever.
 
 Let's do our regression:
 
@@ -561,7 +564,7 @@ birthweight_regression_summary %>%
 
 ```
 
-**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r round(100*(birthweight_regression_summary%>%pull(r.squared)), 2)`% of the variability in birthweight is explained by my proposed regression model. Moreover, the coefficient for the _smoken_ variable was `r birthweight_regression_results%>%filter(term=="smoken")%>%pull(estimate)%>%round(2)` grams.
+**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r round(100*(birthweight_regression_summary%>%pull(r.squared)), 2)`% of the variability in birthweight is explained by my proposed regression model. Moreover, the coefficient for the _smoken_ variable was `r birthweight_regression_results%>%filter(term=="smoken")%>%pull(estimate)%>%round(2)` grams. This represents the difference in a baby's weight at birth associated with increase of one cigarette smoked per day during pregnancy, holding the other model variables constant.
 
 I would say that is relatively low, which I am surprised about. Overall, however, the model seems decent and reasonable :) (in my experience as a little scientist).
 
