@@ -128,7 +128,7 @@ regress_p1_or %>%
 
 
 ```
-**Regression Results:** As we can see from the above results, the adjusted odds ratio for homicide resolution for male victims compared to female victims is `r round(baltimore_or$odds_ratio, 2)`, with a 95% confidence interval of (`r round(baltimore_or$CI_low, 2)`,`r round(baltimore_or$CI_high, 2)`). We can interpret this as, when we hold the victim's age and race constant, the odds of a homicide being resolved in Baltimore is approximately `r round((1 - baltimore_or$odds_ratio) * 100, 2)`% lower for male victims compared to female victims. As we can see, the null value of 1 is not contained withing the 95% CI, and we can say that we have sufficient evidence to determine the association is statistically significant at the α = 0.05 significance level.
+**Regression Results:** As we can see from the above results, the adjusted odds ratio for homicide resolution for male victims compared to female victims is `r round(regress_p1_or$odds_ratio, 2)`, with a 95% confidence interval of (`r round(regress_p1_or$CI_low, 2)`,`r round(regress_p1_or$CI_high, 2)`). We can interpret this as, when we hold the victim's age and race constant, the odds of a homicide being resolved in Baltimore is approximately `r round((1 - regress_p1_or$odds_ratio)*100, 2)`% lower for male victims compared to female victims. As we can see, the null value of 1 is not contained withing the 95% CI, and we can say that we have sufficient evidence to determine the association is statistically significant at the α = 0.05 significance level.
 
 
 ### Logistic Regression in All Cities
@@ -176,7 +176,7 @@ nest_lm_all %>%
   
 ```
 
-**Regression Results:** As we can see from the above results, we extracted the adjusted odds ratio of homicide being resolved for male victims compared to female victims (and their corresponding 95% CI) for all cities, holding victim's race and age constant, with `r nrow(nest_lm_all)` different observations. From all these cities, the median adjusted odds ratio of `r round(median(nest_lm_all$odds_ratio), 2)`.
+**Regression Results:** As we can see from the above results, we extracted the adjusted odds ratio of homicide being resolved for male victims compared to female victims (and their corresponding 95% CI) for all cities, holding victim's race and age constant, with `r nrow(nest_lm_all)` different estimates. From all these cities, the median adjusted odds ratio is `r round(median(nest_lm_all$odds_ratio), 2)`.
 
 
 ### Plotting ORs and CIs
@@ -194,7 +194,7 @@ all_cities_plot =
   ggplot(aes(x = city_state, y = odds_ratio)) +
   geom_point() +
   # Adding CI bars per the StackOverflow example:
-  geom_errorbar(aes(ymin = CI_low, ymax = CI_high, color = "red")) + 
+  geom_errorbar(aes(ymin = CI_low, ymax = CI_high), color = "red") + 
   
   #Adding a line corersponding to the null value, for quick visualization of statistical significance to see if it falls within the CI:
   
@@ -222,14 +222,15 @@ plot_summary =
   summarize(
     total_cities = n(),
     below_null = sum(odds_ratio < 1),
-    above_null = sum(odds_ratio > 1))
+    above_null = sum(odds_ratio > 1),
+    includes_null = sum(CI_low <= 1 & CI_high >= 1))
 
 ```
 
 ###### double check that the names are readable once knitted
 
 
-**Plot Description:** From the resulting plot, we can see that the obtained estimated OR values vary greatly between cities. From the `r plot_summary$total_cities` cities included in the analysis, we find that `r plot_summary$below_null` have an estimated adjusted odds ratio below the null value of 1 while `r plot_summary$below_null` have it below the null value of 1. For this latter group, we cannot establish statistical significance at the α = 0.05 significance level.
+**Plot Description:** From the resulting plot, we can see that the obtained estimated OR values vary greatly between cities. From the `r plot_summary%>%pull(total_cities)` cities included in the analysis, we find that `r plot_summary %>% pull(below_null)` have an estimated adjusted odds ratio below the null value of 1 while `r plot_summary%>%pull(above_null)` have it above the null value of 1. When looking at the 95% confidence interval, we see that `r plot_summary%>%pull(includes_null)` cities include the null value of 1 in their CI, and thus are not statistically significant at the α = 0.05 level of significance.
 
 
 ## Problem 2: Central Park Weather Data
@@ -513,7 +514,7 @@ birthweight_cleaned =
   
 # Checking for counts of missing data observations per each variable:
 
-birthweight_data %>% 
+birthweight_cleaned %>% 
   summarize(across(everything(), \(missing) sum(is.na(missing))))
 
 # We see that there is no missing data in our result!
@@ -560,7 +561,9 @@ smoking_eda %>%
 
 ```
 
-This is very interesting! We can see that, between smoking statuses, there is not as drastic of a difference for mean _____ and median _____ values. This motivates me even more to look at regression and seems like my proposal is reasonable. It is important to note, however, that this model is not trying to establish causality whatsoever.
+This is very interesting! We can see that, between smoking statuses, there is not as drastic of a difference in birthweight, with means of `r smoking_eda%>%filter(smoking_status=="Smoker")%>%pull(mean_bwt)%>%round(2)` grams for smokers and `r smoking_eda%>%filter(smoking_status=="Non-smoker")%>%pull(mean_bwt)%>%round(2)` grams for non-smokers. As for the median, we see that it was `r smoking_eda%>%filter(smoking_status=="Smoker")%>%pull(median_bwt)%>%round(2)` grams for smokers and `r smoking_eda%>%filter(smoking_status=="Non-smoker")%>%pull(median_bwt)%>%round(2)` grams for non-smokers.
+
+This unexpected invariability motivates me even more to look at regression and seems like my proposal is reasonable. It is important to note, however, that this model is not trying to establish causality whatsoever.
 
 Let's do our regression:
 
@@ -591,7 +594,7 @@ birthweight_regression_summary %>%
 
 ```
 
-**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r birthweight_regression_summary%>%pull(r.squared)%>%mean()%>%multiply_by(100)%>%round(2)`% of the variability in birthweight is explained by my proposed regression model. I would say that is relatively low, which I am surprised about. Overall, however, the model seems decent and reasonable :) (in my exprience as a little scientist).
+**Regression Results:** From the output above, we can see that a total of `r birthweight_regression_summary%>%pull(nobs)` observations yielded an R-squared value of `r birthweight_regression_summary%>%pull(r.squared)%>%round(3)`, meaning that approximately `r round(100*(birthweight_regression_summary%>%pull(r.squared)), 2)`% of the variability in birthweight is explained by my proposed regression model. I would say that is relatively low, which I am surprised about. Overall, however, the model seems decent and reasonable :) (in my exprience as a little scientist).
 
 
 ### Plotting Proposed Regression
@@ -686,27 +689,19 @@ cv_birthweight_plot =
   ggplot(aes(x = model, y = rmse, fill = model)) + 
   geom_violin() +
   theme_minimal() +
-  labs(title = "Comparison of Regression Models")
+  theme(plot.title = element_text(hjust = 0.5)) + # Centering my title
+  labs(title = "Comparison of Regression Models for Birthweight",
+       x = "Regression Model",
+       y = "Root Mean Squared Error (Grams)",
+       fill = "Regression Model")
 
 cv_birthweight_plot
-  
-  
-  
-  
-  cv_df |> 
-  select(starts_with("rmse")) |> 
-  pivot_longer(
-    everything(),
-    names_to = "model", 
-    values_to = "rmse",
-    names_prefix = "rmse_") |> 
-  mutate(model = fct_inorder(model)) |> 
-  ggplot(aes(x = model, y = rmse)) + geom_violin()
 
 ```
 
-**Comparison Interpretation:** As a reminder, when the RMSE is low, the regression model is better at explaining the variability of the outcome variable. Therefore, as we can see from the resulting violin plot, my proposed model, while _reasonable_ (in my opinion), it does a poorer job at explaining the variability of birthweight in comparison to the two proposed models by the Professor. From the...
+**Comparison Interpretation:** As a reminder, when the RMSE is low, the regression model is better at explaining the variability of the outcome variable. Therefore, as we can see from the resulting violin plot, my proposed model, while _reasonable_ (in my opinion), it does a poorer job at explaining the variability of birthweight in comparison to the two proposed models by the Professor.
 
+The second model, labeled _Head Model_ (containing head circumference, length at birth, sex, and corresponding interaction terms), had the lowers RMSE, which means that the model holds consistent predictive power for birthweight across the 100 testing and training rounds. The _Length Model_ (which includes length at birth and gestation weeks), had higher RMSE than the Head Model but less than my proposed model. These results make sense since these models mainly focus on anatomical traits rather than highly variable pregancy-related and sociodemographic variables like that ones I included in my model.
 
 
 ## The End :) Have a wonderful day!
